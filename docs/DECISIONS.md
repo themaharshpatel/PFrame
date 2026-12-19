@@ -424,3 +424,71 @@ Decisions within F04's scope:
 **On-device checks — need frame** (F04 section 8): 1 hour memory profile at 10 s interval
 (flat heap, under 300 MB); `dumpsys gfxinfo` janky frames under 5 % during crossfades; the
 EXIF orientation 6 photo above.
+## 2026-12-20 · F03 · Photo pool
+
+**Assumption: 100 000 photos are about 100 pages and about 10 MB in Room — checked, larger.**
+Measured with a JVM test (Robolectric, file database, 100 pages of 1 000 rows with UUID ids):
+**16 MB** for one generation, because of the three indexes (primary key, `generation, sort_key`,
+`is_memory, memory_date`). A rebuild keeps the old generation until commit, so the peak is about
+32 MB. Inserting took about 5 s on the desktop JVM. Fine for the frame's storage; the on-device
+build time is **needs frame**.
+
+Decisions where the spec leaves room or could not be followed literally:
+
+- **`pool_asset` primary key is (`id`, `generation`)**, not `id` alone. With `id` alone the new
+  generation cannot be inserted next to the old one, and "if any page fails, delete the new
+  generation's rows and keep the old pool" would be impossible. Memory rows (`mem:<id>`) have
+  `generation = 0` and are not touched by the generation commit; they are only replaced by
+  `refreshMemories()`. `pool_meta` has a `key` column (always 0) as its primary key;
+  `query_hash` is a SHA-256 hex string; `built_at` is epoch millis.
+- **Build progress**: `SearchPage.total` is per page (F02), so `countMatches` runs in parallel
+  with the paging and is used when it arrives; until then the old pool size is the estimate (0
+  progress on a first build). It is cancelled when the paging ends, so a key without
+  `asset.statistics` (slow counting fallback) never delays the build.
+- **`query_hash` includes `photos.order`** so switching Shuffle/NewestFirst rebuilds with the new
+  `sort_key`s. Memories mode and refresh hours are not in the hash: a memories mode change
+  reloads memories (and the exclusion set), a refresh-hours change re-enqueues the worker with
+  `UPDATE` (start uses `KEEP`, as the spec says, so a changed interval would otherwise never apply).
+  The worker's first run is one interval after enqueueing; the first build comes from the settings
+  collector instead. `PoolRefreshWorker` returns `retry` when the build failed.
+- **Settings collector**: `(isConfigured, query_hash)`, `distinctUntilChanged`, debounced 2 s. It
+  rebuilds when configured and either the hash differs from `pool_meta.query_hash` or the pool is
+  empty. This covers first run after setup, app start with an empty pool, and settings changes
+  (the spec's "after leaving settings" is approximated by "2 s after the last change"; the pool
+  cannot see navigation). The collector's rebuild waits for a running build instead of being
+  dropped, so a settings change during a periodic build is not lost; `rebuild()` calls from
+  others are dropped while building, as specified.
+- **Exclusion set** (step 6): runs after the commit and before `refreshMemories()`, with
+  `PoolQuery(allPhotos = false, albumIds = excluded)` and `PoolQuery(allPhotos = false, personIds
+  = excluded)`, both with `includeArchived = true`. On failure the old set is kept. When it
+  succeeds, memory rows of excluded assets are deleted at once.
+- **"Keeps only IMAGE assets"** is done by F02: `PhotoRef` has no type, and `memoriesFor` returns
+  images only. `MemoriesWithImmichTest` checks it end to end with the real F02 repository.
+- **Midnight**: the in-app coroutine is a collector of `AppClock.ticks` that reacts to a date
+  change (testable with `FakeAppClock`); the exact `AlarmManager` alarm (`RTC_WAKEUP`,
+  `setExactAndAllowWhileIdle`, 00:00:30) is re-armed at start, at each date change and when it
+  fires. Either one only refreshes when `memories_date != today` and no retry for today is
+  running. `memories_date` is set only after a successful load, so the retry backoff (1, 5, 15,
+  then every 60 minutes, until success or the date changes) is the only retry path.
+- Memory rows of a date other than today are ignored by every query even before they are
+  deleted, so the switch at midnight happens at the next `next()`.
+- `MixIn` memory keys are random between the lowest and highest unshown normal key. `First`
+  starts each new round with a new random order of today's memories.
+- `markShown(id)` records both `id` and `mem:<id>` in `shown` when both rows exist, so the photo is
+  not shown again in this cycle by either row.
+- **Back stack**: `next()` after `previous()` returns the next back-stack entry and `markShown`
+  of it only moves the cursor. `markShown` of any other id drops the forward part. `drop(id)` also
+  removes the id from the back stack.
+- **New cycle** (Shuffle): reshuffles normal rows with a new seed (clock millis), then moves any
+  of the last 10 shown photos found among the first 10 of the new cycle to the end. NewestFirst
+  keeps its order.
+- **Offline, nothing cached left in this cycle**: rather than returning null forever (which would
+  freeze the frame on one photo once all cached photos were shown), `next()` repeats cached
+  photos already shown this cycle, least recently shown first. With an empty cache it returns
+  null, as specified. The scan of uncached rows is not capped (20 per batch); on a 100 000-photo
+  pool with a small cache it can take a while (**needs frame**).
+- `peekNext` in offline mode also returns only cached photos.
+
+**On-device checks: needs frame.** Build time and memory for the owner's library while photos
+are showing; the midnight alarm firing with the screen off; `pool-refresh` visible in
+`adb shell dumpsys jobscheduler`.
