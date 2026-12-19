@@ -144,3 +144,71 @@ Added so features can work in parallel without editing shared files. All are in
 **Assumption: the log folder under `Android/data` is pullable without root on the frame —
 needs frame.** Check: `adb pull /sdcard/Android/data/dev.maharshpatel.pframe/files/logs`
 after the app has run once.
+
+## 2026-12-20 · F02 · Immich API assumptions (checked against v3.4.2)
+
+Checked against the Immich v3.4.2 OpenAPI file (`info.version` 3.4.2, copied to
+`app/src/test/resources/immich-openapi-3.4.2.json`) and, where the OpenAPI file says nothing
+about behaviour, against the server source at the `v3.4.2` tag (`server/src/...` files named
+below). No live server was available; nothing below was tried against a real Immich, so the
+F02 section 8 checks on the owner's server are still open ("needs frame").
+
+| # | Assumption (F02 section 3 and 4) | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | `or` branches are ORed, then ANDed with top-level fields | **holds** | `utils/database.ts` `searchAssetBuilder`: top-level predicates plus `eb.or(branches.map(eb.and(...)))`, all in one `eb.and` |
+| 2 | `personIds.none` drops an asset when any listed person is tagged | **holds** (visible faces) | `idsPredicates`: `none` → `NOT EXISTS` visible face of any listed person |
+| 3 | `size` up to 1000 is accepted | **holds** | OpenAPI has no maximum on `MetadataSearchDto.size`, but `dtos/search.dto.ts` validates `z.int().min(1).max(1000)` (default 250). `GET /people` `size` max 1000 is in the OpenAPI file |
+| 4 | `assets.total` counts every match | **does not hold** | `total` is deprecated since v3.0.0, and `services/search.service.ts` `mapResponse` sets `total: assets.length` (this page only) |
+| 5 | `/server/ping` returns `{"res":"pong"}` | **holds** | `ServerPingResponse` requires `res` (example `pong`); `server.service.ts` returns `{ res: 'pong' }` |
+| – | Immich error body is `message`, `error`, `statusCode` | **does not hold as written** | `middleware/global-exception.filter.ts` deletes `error` and `statusCode`; 3.4.2 sends `{"message": "..."}` with `Content-Type: application/json` (validation errors add `errors`). 401 for a bad key is `Invalid API key`; 403 is `Missing required permission: <perm>` |
+| – | `PhotoRef.width/height` from `AssetResponseDto` | **holds** | `width` and `height` exist (nullable integers); 0 when null |
+
+Consequences, all inside F02:
+
+- **Match count uses `POST /search/statistics`** (`searchAssetStatistics`, body
+  `StatisticsSearchDto` with only `filter`, answer `{"total": n}`), not `searchPage(size=1).total`
+  as section 6 said, because of row 4. This is an 11th endpoint outside the section 2 table. It
+  needs key permission `asset.statistics`, so Test connection lists it among missing
+  permissions too. If the key lacks it (403 from Immich), `countMatches` falls back to paging
+  `/search/metadata` at 1000 and counting (slow on big libraries, but correct).
+- `searchPage` returns `SearchPage.total = null` (the server value is only the page size).
+  F03 must not use `total` for progress.
+- "Immich error body" = JSON object with a string `message` (and a JSON or missing
+  `Content-Type`). Older `error`/`statusCode` bodies still count. A 403 with an Immich body
+  carries the permission parsed from the message in `MissingPermission.permission`.
+  `src/test/resources/immich-401.json` is built from the source above, **not captured from
+  the owner's server**; capture a real one on the frame and replace it if it differs.
+- `exifInfo.orientation` is a **string** in 3.4.2; it is parsed to `Int` (1..8, else null).
+- `takenAt` comes from the asset's `localDateTime` (local wall time written with a `Z`; the
+  offset is dropped, not applied). This field is not in the section 2 table, but the search
+  runs with `withExif=false`, and `exifInfo.dateTimeOriginal` is UTC, which would show the
+  wrong local time. `detail` falls back to `dateTimeOriginal` converted to the device zone.
+- `orderBy` is `{"field":"fileCreatedAt","direction":"desc"}` (the server default), so cursor
+  pages (offset-based in 3.4.2) are stable.
+- Date filters: `LastDays(n)` starts at local midnight `n` days before today; `Between` covers
+  whole local days (end 23:59:59.999). Both are sent as UTC instants.
+- Section 2 says `/memories` items with `type == IMAGE`; memories of any type other than
+  `on_this_day` are dropped as well, and assets are de-duplicated by id.
+
+## 2026-12-20 · F02 · Networking
+
+- Server URL normalisation (section 5 step 1) is F01's `ServerUrl.normalize`, not merged
+  when F02 was built. F02 has the same rule in `core.net.ServerUrls.normalize` (trim, add
+  `https://`, lower-case host, drop query, trailing `/` and `/api`) so it does not depend on
+  F01's package. The two must agree; F01 or F13 may replace one with the other.
+- HTTPS only: the repository refuses an `http://` server with `BadResponse("https required")`
+  before any request, and `ImmichAuthInterceptor` throws `HttpsRequiredException` (mapped to the
+  same failure) for a plain-http request to the configured host, so Coil cannot send secrets
+  in clear text either. Secrets go only to `https` requests whose host and port equal the
+  configured server's.
+- `ping` and `version` in Test connection send the custom headers but not the API key
+  (section 5 says "headers only" for ping; version needs no permission either).
+- A 404 outside `/assets/...` maps to `BadResponse("HTTP 404")`; other unlisted 4xx too.
+  `SocketException` (for example connection reset) maps to `Unreachable`; any other
+  `IOException` to `Unknown`.
+- The rule "only `NetModule` calls `OkHttpClient.Builder()`" is enforced by the unit test
+  `NoStrayOkHttpClientsTest`, which scans `src/main/java`.
+- Tests talk HTTPS to MockWebServer at `https://immich.test:<port>`: a test-only self-signed
+  certificate (`src/test/resources/tls/immich-test.p12`, password `test-only`, names
+  `immich.test`, `other.test`, `localhost`) and a test DNS that maps `*.test` to loopback.
+  The keystore is a test fixture, not a secret; the app never loads it.

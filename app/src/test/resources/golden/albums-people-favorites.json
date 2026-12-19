@@ -1,0 +1,39 @@
+{
+  "filter": {
+    "type": {
+      "eq": "IMAGE"
+    },
+    "visibility": {
+      "eq": "timeline"
+    },
+    "or": [
+      {
+        "albumIds": {
+          "any": [
+            "a1111111-1111-4111-8111-111111111111",
+            "a2222222-2222-4222-8222-222222222222"
+          ]
+        }
+      },
+      {
+        "personIds": {
+          "any": [
+            "b1111111-1111-4111-8111-111111111111"
+          ]
+        }
+      },
+      {
+        "isFavorite": {
+          "eq": true
+        }
+      }
+    ]
+  },
+  "size": 1000,
+  "withExif": false,
+  "withPeople": false,
+  "orderBy": {
+    "field": "fileCreatedAt",
+    "direction": "desc"
+  }
+}
