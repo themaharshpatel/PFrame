@@ -180,3 +180,138 @@ Decisions:
   `LocationScreen` shows under its title row.
 - `LocationScreen` keeps the root test tag `placeholder:settings/location` and a "back"
   semantics text so F00's `AppShellTest` still passes; see `docs/CONTRACT_REQUESTS.md`.
+## 2026-12-20 · F06 · Overlays
+
+F06 has no **assumption** items to check. Choices where the spec is open:
+
+- `OverlayPhoto` has a third, optional field `background: ImageBitmap? = null` (F04's
+  `LoadedPhoto.background`), because the Blur style needs the photo's blurred bitmap and the
+  spec's `OverlayLayer` signature has no other way to receive it. F05 passes it; when null,
+  Blur panels look like Solid panels. Blur panels assume F05 draws that bitmap with crop
+  scaling, centred, over the photo's area (whole screen, or its half in split view).
+- `WeatherNow` fetched in another unit than `Settings.weather.units` is hidden, as the
+  `WeatherNow` KDoc says, rather than converted. Weather fetched exactly 2 hours ago still
+  shows; older is hidden (WTH-6).
+- The `clock` switch hides the time and the date under it; the weather row has its own switch,
+  so the clock block can show weather alone.
+- The locale is `LocalLocale.current.platformLocale` (the Compose lint check
+  `NonObservableLocale` rejects `Locale.getDefault()` in composables); same value, but it
+  follows locale changes.
+- Single view: the info block's max width is 60 % of the screen (so the description ellipsizes
+  there); place and people wrap to at most 2 lines.
+- Icon shadow: the two shadow layers of the weather icon are blurred alpha masks
+  (`Bitmap.extractAlpha` with `BlurMaskFilter`), made once per icon and size. No `RenderEffect`.
+- The Material Symbols licence line is the string `overlays_icons_license`, for F09's About
+  screen.
+## 2026-12-20 · F02 · Immich API assumptions (checked against v3.4.2)
+
+Checked against the Immich v3.4.2 OpenAPI file (`info.version` 3.4.2, copied to
+`app/src/test/resources/immich-openapi-3.4.2.json`) and, where the OpenAPI file says nothing
+about behaviour, against the server source at the `v3.4.2` tag (`server/src/...` files named
+below). No live server was available; nothing below was tried against a real Immich, so the
+F02 section 8 checks on the owner's server are still open ("needs frame").
+
+| # | Assumption (F02 section 3 and 4) | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | `or` branches are ORed, then ANDed with top-level fields | **holds** | `utils/database.ts` `searchAssetBuilder`: top-level predicates plus `eb.or(branches.map(eb.and(...)))`, all in one `eb.and` |
+| 2 | `personIds.none` drops an asset when any listed person is tagged | **holds** (visible faces) | `idsPredicates`: `none` → `NOT EXISTS` visible face of any listed person |
+| 3 | `size` up to 1000 is accepted | **holds** | OpenAPI has no maximum on `MetadataSearchDto.size`, but `dtos/search.dto.ts` validates `z.int().min(1).max(1000)` (default 250). `GET /people` `size` max 1000 is in the OpenAPI file |
+| 4 | `assets.total` counts every match | **does not hold** | `total` is deprecated since v3.0.0, and `services/search.service.ts` `mapResponse` sets `total: assets.length` (this page only) |
+| 5 | `/server/ping` returns `{"res":"pong"}` | **holds** | `ServerPingResponse` requires `res` (example `pong`); `server.service.ts` returns `{ res: 'pong' }` |
+| – | Immich error body is `message`, `error`, `statusCode` | **does not hold as written** | `middleware/global-exception.filter.ts` deletes `error` and `statusCode`; 3.4.2 sends `{"message": "..."}` with `Content-Type: application/json` (validation errors add `errors`). 401 for a bad key is `Invalid API key`; 403 is `Missing required permission: <perm>` |
+| – | `PhotoRef.width/height` from `AssetResponseDto` | **holds** | `width` and `height` exist (nullable integers); 0 when null |
+
+Consequences, all inside F02:
+
+- **Match count uses `POST /search/statistics`** (`searchAssetStatistics`, body
+  `StatisticsSearchDto` with only `filter`, answer `{"total": n}`), not `searchPage(size=1).total`
+  as section 6 said, because of row 4. This is an 11th endpoint outside the section 2 table. It
+  needs key permission `asset.statistics`, so Test connection lists it among missing
+  permissions too. If the key lacks it (403 from Immich), `countMatches` falls back to paging
+  `/search/metadata` at 1000 and counting (slow on big libraries, but correct).
+- `searchPage` returns `SearchPage.total = null` (the server value is only the page size).
+  F03 must not use `total` for progress.
+- "Immich error body" = JSON object with a string `message` (and a JSON or missing
+  `Content-Type`). Older `error`/`statusCode` bodies still count. A 403 with an Immich body
+  carries the permission parsed from the message in `MissingPermission.permission`.
+  `src/test/resources/immich-401.json` is built from the source above, **not captured from
+  the owner's server**; capture a real one on the frame and replace it if it differs.
+- `exifInfo.orientation` is a **string** in 3.4.2; it is parsed to `Int` (1..8, else null).
+- `takenAt` comes from the asset's `localDateTime` (local wall time written with a `Z`; the
+  offset is dropped, not applied). This field is not in the section 2 table, but the search
+  runs with `withExif=false`, and `exifInfo.dateTimeOriginal` is UTC, which would show the
+  wrong local time. `detail` falls back to `dateTimeOriginal` converted to the device zone.
+- `orderBy` is `{"field":"fileCreatedAt","direction":"desc"}` (the server default), so cursor
+  pages (offset-based in 3.4.2) are stable.
+- Date filters: `LastDays(n)` starts at local midnight `n` days before today; `Between` covers
+  whole local days (end 23:59:59.999). Both are sent as UTC instants.
+- Section 2 says `/memories` items with `type == IMAGE`; memories of any type other than
+  `on_this_day` are dropped as well, and assets are de-duplicated by id.
+
+## 2026-12-20 · F02 · Networking
+
+- Server URL normalisation (section 5 step 1) is F01's `ServerUrl.normalize`, not merged
+  when F02 was built. F02 has the same rule in `core.net.ServerUrls.normalize` (trim, add
+  `https://`, lower-case host, drop query, trailing `/` and `/api`) so it does not depend on
+  F01's package. The two must agree; F01 or F13 may replace one with the other.
+- HTTPS only: the repository refuses an `http://` server with `BadResponse("https required")`
+  before any request, and `ImmichAuthInterceptor` throws `HttpsRequiredException` (mapped to the
+  same failure) for a plain-http request to the configured host, so Coil cannot send secrets
+  in clear text either. Secrets go only to `https` requests whose host and port equal the
+  configured server's.
+- `ping` and `version` in Test connection send the custom headers but not the API key
+  (section 5 says "headers only" for ping; version needs no permission either).
+- A 404 outside `/assets/...` maps to `BadResponse("HTTP 404")`; other unlisted 4xx too.
+  `SocketException` (for example connection reset) maps to `Unreachable`; any other
+  `IOException` to `Unknown`.
+- The rule "only `NetModule` calls `OkHttpClient.Builder()`" is enforced by the unit test
+  `NoStrayOkHttpClientsTest`, which scans `src/main/java`.
+- Tests talk HTTPS to MockWebServer at `https://immich.test:<port>`: a test-only self-signed
+  certificate (`src/test/resources/tls/immich-test.p12`, password `test-only`, names
+  `immich.test`, `other.test`, `localhost`) and a test DNS that maps `*.test` to loopback.
+  The keystore is a test fixture, not a secret; the app never loads it.
+## 2026-12-20 · F01 · Settings and secret storage
+
+F01's spec marks no facts as **assumption**. These are choices where the spec leaves room:
+
+- `photos.dateFilter` and `display.brightness` are sealed types, so they are stored as JSON
+  strings (like `Place` and `schedule.days`) under one key each. `schedule.days` is stored
+  as `{"MONDAY": {"start": "07:00", "end": "22:00"}, "SUNDAY": null, ...}`; a day missing
+  from the map keeps the default window. Nullable settings (`photos.minRating`,
+  `weather.place`, `system.previousHome`) have no key when null.
+- `update` is lenient, import is strict. If `update` gets a server URL that does not
+  normalise, or a header name that is not allowed, it keeps the previous URL or header list
+  and logs a warning. Setup and settings validate first with the public `ServerUrl` and
+  `HeaderNames` objects in `core.store`. Import fails with
+  `Failure.BadResponse(detail)` on a bad URL or header name. Numbers are clamped in both
+  cases and also when settings are read from disk. `DateFilter.LastDays(n)` is clamped to
+  n >= 1.
+- `update` runs the transform inside one DataStore `edit`, on the settings as they are on
+  disk, so updates made one after another build on each other. `update` sets `settings`
+  before it returns. `update` never throws: a failure, such as a key store error, is
+  logged and nothing is written.
+- If the secrets blob cannot be decrypted, the next `update` that changes secrets or
+  clears them replaces the blob.
+- Export file: `{"schemaVersion", "appVersion", "exportedAt", "includesSecrets",
+  "settings": {...}}`, pretty-printed. Without secrets, the API key and header values are
+  empty strings and the header names are kept. When the file has
+  `includesSecrets: true`, import restores the secrets. Import ignores unknown fields,
+  uses the default for an unknown enum name, and refuses a file with a newer
+  `schemaVersion`. A missing file gives `Failure.NotFound`.
+- Storage permission: `exportTo` and `importFrom` check `WRITE_EXTERNAL_STORAGE` and
+  `READ_EXTERNAL_STORAGE`. If either is missing, they run `RootCommand.GrantStorage`. If a
+  permission is still missing after that, they return
+  `Failure.MissingPermission("storage", WRITE_EXTERNAL_STORAGE)`, and F09 then shows the
+  runtime prompt. `SettingsFiles.defaultFile()` returns `/sdcard/PFrame/pframe-settings.json`.
+- `exportedAt` uses `Instant.now()` and does not go through `AppClock`, because
+  `StoreModule.createSettingsRepository` has no clock parameter. Tests inject the time
+  through the constructor.
+- The repository and codec tests use plain JUnit with real DataStore files in a temp
+  folder, not Robolectric. DataStore needs no Android classes in single-process mode.
+
+**On-device checks: need frame** (F01 section 7):
+- The real Keystore key works.
+- Settings and secrets survive `adb install -r`.
+- Export, uninstall, reinstall, import restores the settings.
+- `strings` on `settings.preferences_pb` shows no API key.
+- A root `GrantStorage` grant takes effect without restarting the app.
