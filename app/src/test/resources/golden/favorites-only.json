@@ -1,0 +1,24 @@
+{
+  "filter": {
+    "type": {
+      "eq": "IMAGE"
+    },
+    "visibility": {
+      "eq": "timeline"
+    },
+    "or": [
+      {
+        "isFavorite": {
+          "eq": true
+        }
+      }
+    ]
+  },
+  "size": 1000,
+  "withExif": false,
+  "withPeople": false,
+  "orderBy": {
+    "field": "fileCreatedAt",
+    "direction": "desc"
+  }
+}
