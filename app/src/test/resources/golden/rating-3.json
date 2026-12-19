@@ -1,0 +1,20 @@
+{
+  "filter": {
+    "type": {
+      "eq": "IMAGE"
+    },
+    "visibility": {
+      "eq": "timeline"
+    },
+    "rating": {
+      "gte": 3
+    }
+  },
+  "size": 1000,
+  "withExif": false,
+  "withPeople": false,
+  "orderBy": {
+    "field": "fileCreatedAt",
+    "direction": "desc"
+  }
+}

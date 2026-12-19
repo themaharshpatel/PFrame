@@ -8,9 +8,8 @@ import okhttp3.OkHttpClient
 /**
  * Factory of F02's HTTP clients (F02 section 1). Called only by `AppContainer`. This is the
  * only place in the app allowed to call `OkHttpClient.Builder()`; every other client comes
- * from `baseHttp.newBuilder()` so all share one `Dispatcher` and `ConnectionPool`.
- *
- * F00 stub: plain clients without interceptors. F02 replaces the bodies.
+ * from `baseHttp.newBuilder()` so all share one `Dispatcher` and `ConnectionPool`
+ * (`NoStrayOkHttpClientsTest` enforces it).
  */
 object NetModule {
 
@@ -21,7 +20,7 @@ object NetModule {
      * @param context application context.
      */
     @Suppress("UNUSED_PARAMETER")
-    fun createBaseHttp(context: Context): OkHttpClient = OkHttpClient.Builder().build()
+    fun createBaseHttp(context: Context): OkHttpClient = buildBaseHttp()
 
     /**
      * Creates `immichHttp` from [baseHttp]: adds the Immich auth interceptor that reads
@@ -30,9 +29,8 @@ object NetModule {
      * @param baseHttp the base client.
      * @param settings current settings; the interceptor reads `server` from it per request.
      */
-    @Suppress("UNUSED_PARAMETER")
     fun createImmichHttp(baseHttp: OkHttpClient, settings: StateFlow<Settings>): OkHttpClient =
-        baseHttp.newBuilder().build()
+        ImmichClients.immichClient(baseHttp, ImmichAuthInterceptor { settings.value.server })
 
     /**
      * Creates `publicHttp` from [baseHttp] for weather and geocoding; never carries secrets.
@@ -40,4 +38,23 @@ object NetModule {
      * @param baseHttp the base client.
      */
     fun createPublicHttp(baseHttp: OkHttpClient): OkHttpClient = baseHttp.newBuilder().build()
+
+    /**
+     * Builds `baseHttp` without a [Context] (it needs none), for [createBaseHttp] and JVM tests.
+     * The only `OkHttpClient.Builder()` call in the app.
+     */
+    internal fun buildBaseHttp(): OkHttpClient {
+        val dispatcher = okhttp3.Dispatcher().apply {
+            maxRequests = NetConfig.MAX_REQUESTS
+            maxRequestsPerHost = NetConfig.MAX_REQUESTS_PER_HOST
+        }
+        return OkHttpClient.Builder()
+            .dispatcher(dispatcher)
+            .connectionPool(okhttp3.ConnectionPool())
+            .addInterceptor(LoggingInterceptor())
+            .connectTimeout(NetConfig.BASE_CONNECT_TIMEOUT)
+            .readTimeout(NetConfig.BASE_READ_TIMEOUT)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
 }

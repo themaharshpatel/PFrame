@@ -1,0 +1,27 @@
+{
+  "filter": {
+    "type": {
+      "eq": "IMAGE"
+    },
+    "visibility": {
+      "eq": "timeline"
+    },
+    "albumIds": {
+      "none": [
+        "a3333333-3333-4333-8333-333333333333"
+      ]
+    },
+    "personIds": {
+      "none": [
+        "b2222222-2222-4222-8222-222222222222"
+      ]
+    }
+  },
+  "size": 1000,
+  "withExif": false,
+  "withPeople": false,
+  "orderBy": {
+    "field": "fileCreatedAt",
+    "direction": "desc"
+  }
+}
