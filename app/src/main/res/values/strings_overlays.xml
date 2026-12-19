@@ -1,4 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Owned by F06 (overlays). Names start with "overlays_". English only. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Weather texts (F06 section 4). -->
+    <string name="overlays_wx_clear">Clear</string>
+    <string name="overlays_wx_partly_cloudy">Partly cloudy</string>
+    <string name="overlays_wx_cloudy">Cloudy</string>
+    <string name="overlays_wx_fog">Fog</string>
+    <string name="overlays_wx_drizzle">Drizzle</string>
+    <string name="overlays_wx_rain">Rain</string>
+    <string name="overlays_wx_snow">Snow</string>
+    <string name="overlays_wx_thunderstorm">Thunderstorm</string>
+
+    <!-- Memory label (SRC-13). -->
+    <plurals name="overlays_years_ago">
+        <item quantity="one">%d year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
+
+    <!-- Licence line for the About screen's open-source list (F09 shows it). -->
+    <string name="overlays_icons_license" tools:ignore="UnusedResources">Weather icons: Material Symbols by Google, Apache License 2.0</string>
 </resources>

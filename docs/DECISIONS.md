@@ -144,3 +144,27 @@ Added so features can work in parallel without editing shared files. All are in
 **Assumption: the log folder under `Android/data` is pullable without root on the frame —
 needs frame.** Check: `adb pull /sdcard/Android/data/dev.maharshpatel.pframe/files/logs`
 after the app has run once.
+
+## 2026-12-20 · F06 · Overlays
+
+F06 has no **assumption** items to check. Choices where the spec is open:
+
+- `OverlayPhoto` has a third, optional field `background: ImageBitmap? = null` (F04's
+  `LoadedPhoto.background`), because the Blur style needs the photo's blurred bitmap and the
+  spec's `OverlayLayer` signature has no other way to receive it. F05 passes it; when null,
+  Blur panels look like Solid panels. Blur panels assume F05 draws that bitmap with crop
+  scaling, centred, over the photo's area (whole screen, or its half in split view).
+- `WeatherNow` fetched in another unit than `Settings.weather.units` is hidden, as the
+  `WeatherNow` KDoc says, rather than converted. Weather fetched exactly 2 hours ago still
+  shows; older is hidden (WTH-6).
+- The `clock` switch hides the time and the date under it; the weather row has its own switch,
+  so the clock block can show weather alone.
+- The locale is `LocalLocale.current.platformLocale` (the Compose lint check
+  `NonObservableLocale` rejects `Locale.getDefault()` in composables); same value, but it
+  follows locale changes.
+- Single view: the info block's max width is 60 % of the screen (so the description ellipsizes
+  there); place and people wrap to at most 2 lines.
+- Icon shadow: the two shadow layers of the weather icon are blurred alpha masks
+  (`Bitmap.extractAlpha` with `BlurMaskFilter`), made once per icon and size. No `RenderEffect`.
+- The Material Symbols licence line is the string `overlays_icons_license`, for F09's About
+  screen.
