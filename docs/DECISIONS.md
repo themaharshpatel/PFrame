@@ -145,6 +145,41 @@ Added so features can work in parallel without editing shared files. All are in
 needs frame.** Check: `adb pull /sdcard/Android/data/dev.maharshpatel.pframe/files/logs`
 after the app has run once.
 
+## 2026-12-20 · F07 · Weather and place search
+
+**Open-Meteo facts checked by live calls (2026-12-20).**
+
+| Fact (F07 section 1) | Result |
+| --- | --- |
+| Geocoding `results[]` fields; empty fields omitted | holds: `id`, `name`, `latitude`, `longitude` always there; `admin1`, `country`, `timezone` can be missing |
+| 1 character returns nothing | holds: `?name=P` gives `{"generationtime_ms":…}` with no `results` key |
+| 2 characters match exactly | holds: `?name=Pa` returns places named "Pa" |
+| Comma narrows | holds: "Paris, France" gives 10 results, all in France; "Paris, Texas" gives 1 in Texas |
+| HTTP 400 body `{"error": true, "reason": "..."}` | holds for both APIs (`count=1000` on geocoding, `latitude=148` on forecast) |
+| Forecast `current` object and `daily` arrays | holds; captured in `app/src/test/resources/openmeteo-forecast.json` (Paris, °C) |
+| `timezone` required with daily variables | **does not hold**: without it the API answers 200 with `timezone: GMT`, so `daily` would be the UTC day. PFrame always sends it (`place.timezone` or `auto`) |
+
+Decisions:
+- An Open-Meteo 4xx with a `reason` maps to `Failure.BadResponse(reason)`; the location screen
+  shows the reason. 5xx maps to `Failure.Server`, DNS/connect errors to `Unreachable`,
+  timeouts to `Timeout`, TLS to `Tls`.
+- Coordinates are sent in plain decimal (`BigDecimal.toPlainString`), never `1.0E-4`.
+- The last good value is stored with its place (`SavedWeather(place, weather)`) as JSON under
+  `weather.lastJson` in F07's own DataStore file `weather.preferences_pb`. A restored value is
+  shown only if it is for the saved place; if it is younger than 30 minutes and in the current
+  unit, the first fetch waits until it is 30 minutes old.
+- A place change clears `now` until the new place's value arrives (old place's weather would be
+  wrong); a units change keeps the old value (F06 hides the mismatch) until the new one arrives.
+  A change of the forecast URL also restarts the cycle.
+- Network `onAvailable` uses `registerDefaultNetworkCallback`; it fetches early only when the
+  value is missing, in another unit, or 30 minutes old.
+- Typed coordinates are saved as `Place(name = "lat, lon")` with 4 decimals, `.` separator;
+  the fields accept `,` as decimal separator and use a text keyboard (number pads often lack
+  the minus sign).
+- F08 embeds `weather.LocationPicker(container, modifier, onPlaceSaved)`, the same content
+  `LocationScreen` shows under its title row.
+- `LocationScreen` keeps the root test tag `placeholder:settings/location` and a "back"
+  semantics text so F00's `AppShellTest` still passes; see `docs/CONTRACT_REQUESTS.md`.
 ## 2026-12-20 · F06 · Overlays
 
 F06 has no **assumption** items to check. Choices where the spec is open:

@@ -21,4 +21,18 @@ Add new entries at the end, one `###` heading each:
 
 ## Entries
 
-None yet.
+### 2026-12-20 · F07 · AppShellTest should not depend on placeholder tags and texts
+
+- **What:** in `app/src/test/.../app/AppShellTest.kt` (F00), stop finding real screens by
+  `placeholder:<route>` tags and the exact text `back`. Suggested: each route screen sets
+  `Modifier.testTag("screen:<route>")` on its root (placeholders included), and the test goes
+  back with `Navigator.back()` through the activity's back dispatcher or a `screen:` tag check,
+  not by clicking text.
+- **Why:** F07 replaces the `settings/location` placeholder. To keep the test green without
+  editing `app`, `LocationScreen` still tags its root `placeholder:settings/location` and its
+  "Back" button carries the semantics text `back`. Both are workarounds to drop once the test
+  changes. Every later feature that replaces a route placeholder (F05, F08, F09, F10) will hit
+  the same problem.
+- **Who is affected:** F00 (owns the test), F05, F07, F08, F09, F10.
+- **Requesting feature:** F07, branch `feat/F07-weather`.
+- **Status:** open
