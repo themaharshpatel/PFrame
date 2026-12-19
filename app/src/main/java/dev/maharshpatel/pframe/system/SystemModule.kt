@@ -7,25 +7,29 @@ import dev.maharshpatel.pframe.core.contracts.DispatcherProvider
 import dev.maharshpatel.pframe.core.contracts.HomeRole
 import dev.maharshpatel.pframe.core.contracts.RootShell
 import dev.maharshpatel.pframe.core.contracts.SettingsRepository
-import dev.maharshpatel.pframe.core.contracts.fakes.FakeAppWatchdog
-import dev.maharshpatel.pframe.core.contracts.fakes.FakeHomeRole
-import dev.maharshpatel.pframe.core.contracts.fakes.FakeRootShell
+import dev.maharshpatel.pframe.core.log.Log
 import dev.maharshpatel.pframe.core.model.AppClock
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Factory of F11's objects (root, Home role, restart, startup actions). Called only by
- * `AppContainer` and `PFrameApp`. F00 stub: fakes and no-ops. F11 replaces the bodies.
+ * `AppContainer` and `PFrameApp`.
  */
 object SystemModule {
+
+    /** The watchdog, so the Home role can mark "left on purpose" before opening the chooser. */
+    @Volatile
+    private var watchdogRef: AndroidAppWatchdog? = null
 
     /**
      * Creates the `su`-backed [RootShell] (F11 section 2).
      *
      * @param dispatchers dispatchers; processes run on `io`.
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun createRootShell(dispatchers: DispatcherProvider): RootShell = FakeRootShell()
+    fun createRootShell(dispatchers: DispatcherProvider): RootShell = SuRootShell(JavaProcessFactory, dispatchers)
 
     /**
      * Creates the [HomeRole] (F11 section 4).
@@ -34,12 +38,17 @@ object SystemModule {
      * @param rootShell for `SetHome` and `RestoreHome`.
      * @param settingsRepository saves `useAsHome` and `previousHome`.
      */
-    @Suppress("UNUSED_PARAMETER")
     fun createHomeRole(
         context: Context,
         rootShell: RootShell,
         settingsRepository: SettingsRepository,
-    ): HomeRole = FakeHomeRole()
+    ): HomeRole = AndroidHomeRole(
+        platform = AndroidHomePlatform(context),
+        rootShell = rootShell,
+        settingsRepository = settingsRepository,
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        beforeLeavingApp = { watchdogRef?.exitOnPurpose() },
+    )
 
     /**
      * Creates the [AppWatchdog] for restart after crash or kill (F11 section 5).
@@ -49,13 +58,18 @@ object SystemModule {
      * @param settingsRepository `restartAfterCrash`, `startOnBoot`.
      * @param clock time source (crash loop guard).
      */
-    @Suppress("UNUSED_PARAMETER")
     fun createWatchdog(
         context: Context,
         appScope: CoroutineScope,
         settingsRepository: SettingsRepository,
         clock: AppClock,
-    ): AppWatchdog = FakeAppWatchdog()
+    ): AppWatchdog = AndroidAppWatchdog(
+        scope = appScope,
+        settingsRepository = settingsRepository,
+        alarms = AlarmManagerLaunchAlarms(context),
+        guard = CrashLoopGuard(SharedPrefsRestartStore(context)),
+        clock = clock,
+    ).also { watchdogRef = it }
 
     /**
      * Installs the uncaught exception handler that logs (redacted) and schedules a restart,
@@ -63,15 +77,19 @@ object SystemModule {
      * after the logger starts.
      *
      * @param app the application.
-     * @param settingsRepository restart settings.
+     * @param settingsRepository restart settings (read through [watchdog]).
      * @param watchdog restart state (crash loop guard).
      */
     @Suppress("UNUSED_PARAMETER")
-    fun installCrashHandler(app: Application, settingsRepository: SettingsRepository, watchdog: AppWatchdog) = Unit
+    fun installCrashHandler(app: Application, settingsRepository: SettingsRepository, watchdog: AppWatchdog) {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        if (previous is RestartingCrashHandler) return
+        Thread.setDefaultUncaughtExceptionHandler(RestartingCrashHandler(previous, watchdog as? AndroidAppWatchdog))
+    }
 
     /**
      * One-time actions at app start: probe root, then with root `AllowOverlay` and
-     * `WhitelistDoze` (F11 sections 2, 3, 5). Must not block; run in [appScope].
+     * `WhitelistDoze` (F11 sections 2, 3, 5). Does not block; runs in [appScope].
      *
      * @param context application context.
      * @param appScope app-lifetime scope.
@@ -84,5 +102,13 @@ object SystemModule {
         appScope: CoroutineScope,
         rootShell: RootShell,
         settingsRepository: SettingsRepository,
-    ) = Unit
+    ) {
+        appScope.launch {
+            try {
+                SystemActions.grantRoot(context, rootShell)
+            } catch (e: Exception) {
+                Log.e("SystemModule", "Start actions failed", e)
+            }
+        }
+    }
 }
