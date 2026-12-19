@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by F08 (setup). Names start with "setup_". English only. -->
+<resources>
+    <string name="setup_placeholder">First-run setup, built by F08</string>
+</resources>

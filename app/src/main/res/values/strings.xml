@@ -1,3 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F00 (app shell). Each feature has its own res/values/strings_<package>.xml; string names
+     start with the owning package name so no two features clash. English only. -->
 <resources>
     <string name="app_name">PFrame</string>
 </resources>

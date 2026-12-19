@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by F09 (settings). Names start with "settings_". English only. -->
+<resources>
+    <string name="settings_placeholder">Settings, built by F09</string>
+    <string name="settings_logs_placeholder">Log viewer, built by F09</string>
+</resources>
