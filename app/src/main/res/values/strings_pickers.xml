@@ -1,6 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Owned by F10 (pickers). Names start with "pickers_". English only. -->
 <resources>
-    <string name="pickers_albums_placeholder">Album picker, built by F10</string>
-    <string name="pickers_people_placeholder">People picker, built by F10</string>
+    <!-- Sources panel (F10 section 1) -->
+    <string name="pickers_all_photos">All photos</string>
+    <string name="pickers_albums_row">Albums (%1$d)</string>
+    <string name="pickers_people_row">People (%1$d)</string>
+    <string name="pickers_favorites">Favorites</string>
+    <string name="pickers_archived">Include archived photos</string>
+    <string name="pickers_memories">Memories</string>
+    <string name="pickers_memories_off">Off</string>
+    <string name="pickers_memories_mix_in">Mix in</string>
+    <string name="pickers_memories_first">Memories first</string>
+    <string name="pickers_excluded_albums_row">Excluded albums (%1$d)</string>
+    <string name="pickers_excluded_people_row">Excluded people (%1$d)</string>
+    <string name="pickers_turn_off_all">Turn off All photos to choose</string>
+
+    <!-- Live match count (F10 section 4) -->
+    <plurals name="pickers_count_about">
+        <item quantity="one">About %1$s photo matches</item>
+        <item quantity="other">About %1$s photos match</item>
+    </plurals>
+    <string name="pickers_count_loading">Counting photos…</string>
+    <string name="pickers_count_none">No photos match. The frame will show nothing.</string>
+    <string name="pickers_count_failed">Couldn\'t count photos</string>
+    <string name="pickers_count_retry">Count again</string>
+    <string name="pickers_count_plus_memories">plus today\'s memories</string>
+    <string name="pickers_count_memories_first">today\'s memories first</string>
+
+    <!-- Pickers (F10 sections 2 and 3) -->
+    <string name="pickers_albums_include_title">Choose albums</string>
+    <string name="pickers_albums_exclude_title">Exclude albums</string>
+    <string name="pickers_people_include_title">Choose people</string>
+    <string name="pickers_people_exclude_title">Exclude people</string>
+    <string name="pickers_back">Back</string>
+    <string name="pickers_done">Done</string>
+    <string name="pickers_search_albums">Search albums</string>
+    <string name="pickers_search_people">Search people</string>
+    <plurals name="pickers_album_photos">
+        <item quantity="one">%1$s photo</item>
+        <item quantity="other">%1$s photos</item>
+    </plurals>
+    <string name="pickers_shared">Shared</string>
+    <string name="pickers_selected">Selected</string>
+    <string name="pickers_already_included">Already included</string>
+    <string name="pickers_already_excluded">Already excluded</string>
+    <string name="pickers_remove">Remove %1$s</string>
+    <string name="pickers_missing_item">Not on the server</string>
+    <string name="pickers_no_albums">No albums on the server.</string>
+    <string name="pickers_no_people">No named people on the server.</string>
+    <string name="pickers_no_results">Nothing matches \"%1$s\".</string>
+    <string name="pickers_retry">Retry</string>
+
+    <!-- Load errors: the F08 texts, one per Failure -->
+    <string name="pickers_error_unreachable">Can\'t reach the server. Check the URL and that the frame is online.</string>
+    <string name="pickers_error_tls">Secure connection failed (TLS). Check the server\'s certificate.</string>
+    <string name="pickers_error_timeout">The server took too long to answer.</string>
+    <string name="pickers_error_rejected">Rejected before reaching Immich. A proxy or access gate refused the request; check the custom headers.</string>
+    <string name="pickers_error_api_key">Immich rejected the API key.</string>
+    <string name="pickers_error_permission">The API key lacks a needed permission: %1$s.</string>
+    <string name="pickers_error_too_old">Immich %1$s is too old. PFrame needs %2$s or newer.</string>
+    <string name="pickers_error_other">Unexpected answer from the server (%1$s).</string>
 </resources>
