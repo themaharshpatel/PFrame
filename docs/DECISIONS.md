@@ -144,3 +144,57 @@ Added so features can work in parallel without editing shared files. All are in
 **Assumption: the log folder under `Android/data` is pullable without root on the frame —
 needs frame.** Check: `adb pull /sdcard/Android/data/dev.maharshpatel.pframe/files/logs`
 after the app has run once.
+
+## 2026-12-20 · F11 · System, root, Home app, restart
+
+**Assumptions — needs frame.** No device was attached (`adb devices` empty), so none of these
+could be checked. They are coded as the spec says; check them on the frame before release:
+
+| Assumption | Coded as | Check on the frame |
+| --- | --- | --- |
+| `cmd role` syntax on this Android 10 build | `cmd role add-role-holder android.app.role.HOME <pkg> 0` (the trailing `0` is the FLAGS argument on Android 10) | `adb shell cmd role` help text; then `su -c` it and `adb shell cmd package resolve-activity -a android.intent.action.MAIN -c android.intent.category.HOME` |
+| `cmd package set-home-activity` syntax | fallback when `cmd role` exits non-zero: `cmd package set-home-activity <flattened component>` with `dev.maharshpatel.pframe/.app.HomeAlias` | `adb shell cmd package` help text |
+| `dumpsys deviceidle whitelist` helps alarms on Android Go | run once with root after the first success (flag in `SharedPreferences`) | `adb shell dumpsys deviceidle whitelist` lists the package; kill test (F11 section 8) |
+| `appops set … SYSTEM_ALERT_WINDOW allow` grants background starts | run at app start with root when `Settings.canDrawOverlays()` is false | power-cycle test (F11 section 8) |
+| `su -c id` prints `uid=0` with Magisk/SuperSU on the frame | probe as spec | settings Root line shows Granted |
+
+**Decisions within F11's scope:**
+
+- `RootCommandText(steps, fallback)`: `GrantStorage` is two steps; `SetHome` and `RestoreHome`
+  run the `cmd role` form and on a non-zero exit the `set-home-activity` form. Both forms use
+  the package of the given component, so `RestoreHome(previousHome)` restores the old package
+  with `cmd role` and the old component with the fallback. Components must match
+  `[A-Za-z0-9_.]+(/[A-Za-z0-9_.]+)?` (no shell syntax can reach `su -c`); others are refused.
+- `SuRootShell.run` probes first when status is still `Unknown`. A probe timeout (5 s, e.g.
+  the root manager prompt was not answered) gives `Denied`; the settings "Grant" button probes
+  again. Command timeout gives `Err(Timeout)`, non-zero exit `Err(Unknown(RootCommandException))`.
+- `HomeRole.enable()` returns `Ok` only when HOME resolves to PFrame afterwards. Otherwise it
+  has opened the chooser and returns `Err` (`RootUnavailable` without root). The deferred
+  "save `useAsHome = true` after the chooser on the next resume" is done by `isHome()`: when a
+  chooser fallback is pending and `isHome()` sees PFrame, it saves `useAsHome = true`.
+  **F09 should call `homeRole.isHome()` on resume** (it needs it for the Home status line anyway).
+- `disable()` opens the chooser when there is no root, and also when root failed to restore
+  a saved previous Home. With root and no saved previous Home it only disables the alias.
+- Resolver detection: package `android`, or class ending in `ResolverActivity`,
+  `ChooserActivity` or `FallbackHome` (Settings' boot-time Home) is never saved as previous Home.
+- Heartbeat runs while `MainActivity` is visible (the `AppWatchdog` contract reports the
+  activity, not the route), so it also runs on settings screens. When the activity stops
+  without leaving on purpose, the heartbeat stops renewing but the last alarm stays. A
+  heartbeat alarm that fires in a process that has already shown the activity is ignored
+  (the process was not killed); in a fresh process it restarts the app. This avoids reopening
+  PFrame over Android Settings or while F12 has the screen off.
+- Opening Android's Home chooser from `HomeRole` marks "left on purpose" through the
+  watchdog, so the heartbeat does not pull PFrame back over the chooser. **F09 should call
+  `watchdog.exitOnPurpose()` before opening Android Settings or the overlay permission screen**
+  for the same reason; showing PFrame again clears it.
+- Crash loop guard: 3 restarts (crash or kill) within 5 minutes are allowed; the 4th trips
+  the guard, which then stays tripped (no sliding-window restarts every 5 minutes) until boot
+  or until the owner opens the app themselves (activity shown in a process not started by a
+  restart). History lives in `SharedPreferences` file `pframe_system` (framework API, not a
+  new library), written with `commit` because the process may die right after.
+- The crash handler flushes the log file (1 s max) before calling the previous handler.
+- `LaunchReason.Wake` and `LaunchReceiver.intent(context, reason)` let F12 start the app at the
+  end of inactive hours through the same receiver (overlay or root path, logged).
+- Status lines (section 6) and the overlay intent are offered to F09 as `SystemStatus` and
+  `SystemActions` (`grantRoot`, `canDrawOverlays`, `overlaySettingsIntent`,
+  `throwTestCrash` for the debug menu, a no-op in release).

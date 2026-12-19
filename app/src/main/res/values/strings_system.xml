@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Owned by F11 (system). Names start with "system_". English only. -->
 <resources>
+    <string name="system_root_granted">Granted</string>
+    <string name="system_root_denied">Denied</string>
+    <string name="system_root_missing">Not available</string>
+    <string name="system_root_unknown">Checking…</string>
+    <string name="system_autostart_ready">Ready</string>
+    <string name="system_autostart_needs_overlay">Needs Display over other apps</string>
+    <string name="system_overlay_button">Allow display over other apps</string>
+    <string name="system_home_is_pframe">PFrame is the Home app</string>
+    <string name="system_home_other">Home app: %1$s</string>
+    <string name="system_home_none">none chosen</string>
+    <string name="system_home_chooser_hint">Pick PFrame, then Always</string>
 </resources>
