@@ -1,5 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Owned by F07 (weather). Names start with "weather_". English only. -->
 <resources>
-    <string name="weather_location_placeholder">City search, built by F07</string>
+    <string name="weather_location_title">Weather location</string>
+    <string name="weather_back">Back</string>
+    <string name="weather_current_place">Current place</string>
+    <string name="weather_no_place">Not set. The weather stays hidden until you choose a place.</string>
+    <string name="weather_coordinates">%1$s, %2$s</string>
+    <string name="weather_search_label">Search a city</string>
+    <string name="weather_search_hint">Type 2 or more letters. Narrow with a comma, e.g. Paris, France</string>
+    <string name="weather_searching">Searching…</string>
+    <string name="weather_no_matches">No places match.</string>
+    <string name="weather_offline">Can\'t reach the weather service. Check the network and try again.</string>
+    <string name="weather_tls">Secure connection to the weather service failed.</string>
+    <string name="weather_service_error">The weather service answered with an error.</string>
+    <string name="weather_service_error_detail">The weather service answered: %1$s</string>
+    <string name="weather_enter_coordinates">Enter coordinates</string>
+    <string name="weather_hide_coordinates">Hide coordinates</string>
+    <string name="weather_latitude">Latitude (−90 to 90)</string>
+    <string name="weather_longitude">Longitude (−180 to 180)</string>
+    <string name="weather_save_coordinates">Use these coordinates</string>
+    <string name="weather_invalid_latitude">Latitude must be a number from −90 to 90.</string>
+    <string name="weather_invalid_longitude">Longitude must be a number from −180 to 180.</string>
 </resources>
