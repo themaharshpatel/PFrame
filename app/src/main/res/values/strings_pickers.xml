@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by F10 (pickers). Names start with "pickers_". English only. -->
+<resources>
+    <string name="pickers_albums_placeholder">Album picker, built by F10</string>
+    <string name="pickers_people_placeholder">People picker, built by F10</string>
+</resources>

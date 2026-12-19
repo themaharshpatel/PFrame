@@ -1,0 +1,36 @@
+package dev.maharshpatel.pframe.settings
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import dev.maharshpatel.pframe.R
+import dev.maharshpatel.pframe.app.AppContainer
+import dev.maharshpatel.pframe.app.Routes
+import dev.maharshpatel.pframe.core.contracts.Navigator
+import dev.maharshpatel.pframe.core.model.PickerMode
+import dev.maharshpatel.pframe.core.ui.PlaceholderLinks
+import dev.maharshpatel.pframe.core.ui.PlaceholderScreen
+
+/**
+ * Route `settings` (F09): settings home with its groups. F09 keeps the group selection
+ * inside this screen. Opens pickers, location and logs through [navigator].
+ *
+ * F00 placeholder; F09 replaces the body.
+ *
+ * @param container app dependencies, read only to build the ViewModel.
+ * @param navigator navigation for this screen.
+ */
+@Composable
+fun SettingsScreen(container: AppContainer, navigator: Navigator) {
+    PlaceholderScreen(Routes.SETTINGS, detail = stringResource(R.string.settings_placeholder)) {
+        val settings = container.settingsRepository.settings
+        PlaceholderLinks(
+            listOf(
+                "albums" to { navigator.toAlbumPicker(PickerMode.Include, settings.value.photos) },
+                "people" to { navigator.toPeoplePicker(PickerMode.Exclude, settings.value.photos) },
+                "location" to navigator::toLocation,
+                "logs" to navigator::toLogs,
+                "back" to navigator::back,
+            ),
+        )
+    }
+}

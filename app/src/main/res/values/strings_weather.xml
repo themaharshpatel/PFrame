@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by F07 (weather). Names start with "weather_". English only. -->
+<resources>
+    <string name="weather_location_placeholder">City search, built by F07</string>
+</resources>

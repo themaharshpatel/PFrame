@@ -1,28 +1,97 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by F00 and frozen (index rule 2). Features ask for changes in docs/CONTRACT_REQUESTS.md. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- F00 section 9: every permission of every feature, declared once. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Starting MainActivity from the background after boot on Android 10 (F11). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Settings export and import in /sdcard/PFrame (F01), legacy storage on API 29. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+
     <application
-        android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
+        android:name=".app.PFrameApp"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.PFrame">
+        android:theme="@style/Theme.PFrame"
+        android:usesCleartextTraffic="false">
+
         <activity
-            android:name=".MainActivity"
+            android:name=".app.MainActivity"
+            android:excludeFromRecents="false"
             android:exported="true"
-            android:label="@string/app_name"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
             android:theme="@style/Theme.PFrame"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Home app role (BOOT-7). Disabled until F11 enables it for "Use as Home app". -->
+        <activity-alias
+            android:name=".app.HomeAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- F11: boot autostart (BOOT-1). -->
+        <receiver
+            android:name=".system.BootReceiver"
+            android:directBootAware="false"
+            android:exported="true"
+            android:permission="android.permission.RECEIVE_BOOT_COMPLETED">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- F11: start MainActivity from alarms (boot delay, restart, schedule wake). -->
+        <receiver
+            android:name=".system.LaunchReceiver"
+            android:exported="false" />
+
+        <!-- F12: active-hours alarms. -->
+        <receiver
+            android:name=".schedule.ScheduleReceiver"
+            android:exported="false" />
+
+        <!-- F03: midnight memories alarm. -->
+        <receiver
+            android:name=".photos.MidnightReceiver"
+            android:exported="false" />
+
+        <!-- WorkManager is configured by PFrameApp (Configuration.Provider). -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
     </application>
 
 </manifest>
