@@ -369,6 +369,61 @@ F01's spec marks no facts as **assumption**. These are choices where the spec le
 - `strings` on `settings.preferences_pb` shows no API key.
 - A root `GrantStorage` grant takes effect without restarting the app.
 
+## 2026-12-20 · F04 · Image pipeline
+
+**Assumption: Immich `preview` images are already upright (SLD-7) — holds by the v3.4.2
+server source; still needs one check on the frame.** No live server was available. In
+`server/src/services/media.service.ts` (`extractOriginalImage`), a non-RAW original is
+decoded with `orientation: null`, and `server/src/repositories/media.repository.ts`
+(`getImageDecodingPipeline`) then calls sharp `rotate(undefined)`. In sharp 0.35
+(`lib/operation.mjs`, Immich 3.4.2 depends on `^0.35.3`), `rotate()` without an angle is
+`autoOrient()`: rotate and mirror from the EXIF `Orientation` tag, then drop the tag. For a
+RAW file's extracted preview, the asset's EXIF orientation is passed explicitly
+(`ORIENTATION_TO_SHARP_ROTATION`). The preview file is written from raw pixels
+(`generateThumbnail` → `tag()`), so it carries no orientation tag and Coil's own EXIF
+handling cannot rotate it a second time. So PFrame applies no rotation and does not call
+`detail(id)` for orientation. Frame check: show a photo whose original has EXIF orientation 6
+and confirm it is upright.
+
+Decisions within F04's scope:
+
+- Server cache headers: Coil 3 has no `respectCacheHeaders` any more. Its default
+  `CacheStrategy` stores every 2xx response and serves the disk copy without asking the
+  server, which is the spec's intent (tested with a `Cache-Control: no-store` response).
+- The loader is built with `serviceLoaderEnabled(false)`, so Coil cannot pick up its
+  service-loaded OkHttp fetcher with a default, unauthenticated client; the only network
+  fetcher is `OkHttpNetworkFetcherFactory(callFactory = { immichHttp })`.
+- Disk cache key: URL without query plus the `size` value, for example
+  `https://<server>/api/assets/<id>/thumbnail#size=preview` (`ImageKeys.diskKey`). Changing the
+  server URL starts a new cache, which is right for a different server. Memory cache keys are
+  Coil's defaults (URL, size and transformation key), so the blurred copy has its own entry.
+- The disk cache size is read when Coil first opens the cache: it waits up to 2 s for
+  `SettingsRepository.firstLoaded()`, then uses `system.cacheMb` clamped to 100..4096.
+- Background (section 2 step 4): `size(64, 40)`, `Scale.FILL`, `Precision.EXACT`, so the
+  bitmap is 64 px wide for landscape and 40 px tall for portrait photos (it covers the
+  photo's aspect; F05 draws it with `ContentScale.Crop`). It is made when `fitMode` is
+  `FitBlur` **or** `overlays.style` is `Blur`, because F06's Blur panels need it in
+  `FillCrop` too (otherwise they look Solid). A failed background leaves it null; the photo
+  still loads.
+- Blur: stack blur (triangular weights, edges clamped) on all four channels, then RGB × 0.75.
+  It works on any size; on the frame the input is the 64×40 copy.
+- Prefetch: the first ref gets the sharp request (memory and disk) plus its background; refs
+  2 and 3 get a 64×40 decode with the memory cache off, which downloads the full preview to
+  disk while decoding cheaply. Requests for one photo id are serialised by a per-id lock, so
+  a `load` during a prefetch of the same photo waits and then hits the cache instead of
+  downloading twice (Coil's de-dupe strategy is `@ExperimentalCoilApi`, so not used).
+- Errors: Coil keeps no error body, so a JSON `Content-Type` stands in for "Immich wrote it"
+  when mapping 401/403 through F02's `ErrorMapping`; 404 on `/assets/...` is `NotFound`.
+  A preview URL that is not absolute (server not set) gives `BadResponse("server not configured")`
+  without a request. More than 30 s gives `Timeout`.
+- Memory: `TRIM_MEMORY_RUNNING_LOW` or a higher level (and `onLowMemory`) clears the memory
+  cache; F05's strong reference keeps the photo on screen.
+- `CoilImageServiceTest` runs Robolectric in `GraphicsMode.NATIVE`: the legacy shadows cannot
+  decode with `ImageDecoder`, which Coil uses on API 29.
+
+**On-device checks — need frame** (F04 section 8): 1 hour memory profile at 10 s interval
+(flat heap, under 300 MB); `dumpsys gfxinfo` janky frames under 5 % during crossfades; the
+EXIF orientation 6 photo above.
 ## 2026-12-20 · F03 · Photo pool
 
 **Assumption: 100 000 photos are about 100 pages and about 10 MB in Room — checked, larger.**
