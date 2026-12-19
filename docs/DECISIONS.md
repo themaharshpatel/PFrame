@@ -212,3 +212,48 @@ Consequences, all inside F02:
   certificate (`src/test/resources/tls/immich-test.p12`, password `test-only`, names
   `immich.test`, `other.test`, `localhost`) and a test DNS that maps `*.test` to loopback.
   The keystore is a test fixture, not a secret; the app never loads it.
+## 2026-12-20 · F01 · Settings and secret storage
+
+F01's spec marks no facts as **assumption**. These are choices where the spec leaves room:
+
+- `photos.dateFilter` and `display.brightness` are sealed types, so they are stored as JSON
+  strings (like `Place` and `schedule.days`) under one key each. `schedule.days` is stored
+  as `{"MONDAY": {"start": "07:00", "end": "22:00"}, "SUNDAY": null, ...}`; a day missing
+  from the map keeps the default window. Nullable settings (`photos.minRating`,
+  `weather.place`, `system.previousHome`) have no key when null.
+- `update` is lenient, import is strict. If `update` gets a server URL that does not
+  normalise, or a header name that is not allowed, it keeps the previous URL or header list
+  and logs a warning. Setup and settings validate first with the public `ServerUrl` and
+  `HeaderNames` objects in `core.store`. Import fails with
+  `Failure.BadResponse(detail)` on a bad URL or header name. Numbers are clamped in both
+  cases and also when settings are read from disk. `DateFilter.LastDays(n)` is clamped to
+  n >= 1.
+- `update` runs the transform inside one DataStore `edit`, on the settings as they are on
+  disk, so updates made one after another build on each other. `update` sets `settings`
+  before it returns. `update` never throws: a failure, such as a key store error, is
+  logged and nothing is written.
+- If the secrets blob cannot be decrypted, the next `update` that changes secrets or
+  clears them replaces the blob.
+- Export file: `{"schemaVersion", "appVersion", "exportedAt", "includesSecrets",
+  "settings": {...}}`, pretty-printed. Without secrets, the API key and header values are
+  empty strings and the header names are kept. When the file has
+  `includesSecrets: true`, import restores the secrets. Import ignores unknown fields,
+  uses the default for an unknown enum name, and refuses a file with a newer
+  `schemaVersion`. A missing file gives `Failure.NotFound`.
+- Storage permission: `exportTo` and `importFrom` check `WRITE_EXTERNAL_STORAGE` and
+  `READ_EXTERNAL_STORAGE`. If either is missing, they run `RootCommand.GrantStorage`. If a
+  permission is still missing after that, they return
+  `Failure.MissingPermission("storage", WRITE_EXTERNAL_STORAGE)`, and F09 then shows the
+  runtime prompt. `SettingsFiles.defaultFile()` returns `/sdcard/PFrame/pframe-settings.json`.
+- `exportedAt` uses `Instant.now()` and does not go through `AppClock`, because
+  `StoreModule.createSettingsRepository` has no clock parameter. Tests inject the time
+  through the constructor.
+- The repository and codec tests use plain JUnit with real DataStore files in a temp
+  folder, not Robolectric. DataStore needs no Android classes in single-process mode.
+
+**On-device checks: need frame** (F01 section 7):
+- The real Keystore key works.
+- Settings and secrets survive `adb install -r`.
+- Export, uninstall, reinstall, import restores the settings.
+- `strings` on `settings.preferences_pb` shows no API key.
+- A root `GrantStorage` grant takes effect without restarting the app.
