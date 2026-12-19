@@ -1,27 +1,35 @@
 package dev.maharshpatel.pframe.core.store
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import dev.maharshpatel.pframe.BuildConfig
 import dev.maharshpatel.pframe.core.contracts.DispatcherProvider
 import dev.maharshpatel.pframe.core.contracts.RootShell
 import dev.maharshpatel.pframe.core.contracts.SecretStore
 import dev.maharshpatel.pframe.core.contracts.SettingsRepository
-import dev.maharshpatel.pframe.core.contracts.fakes.FakeSecretStore
-import dev.maharshpatel.pframe.core.contracts.fakes.FakeSettingsRepository
+import dev.maharshpatel.pframe.core.log.Log
 import dev.maharshpatel.pframe.core.log.Redactor
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Factory of F01's objects (settings and secret storage). Called only by `AppContainer`.
- * F00 stub: returns fakes. F01 replaces the function bodies (not the signatures).
  */
 object StoreModule {
+
+    /** DataStore file name: `files/datastore/settings.preferences_pb`. */
+    private const val DATASTORE_NAME = "settings"
 
     /**
      * Creates the Keystore-backed [SecretStore] (F01 section 3).
      *
      * @param context application context.
      */
-    fun createSecretStore(context: Context): SecretStore = FakeSecretStore()
+    @Suppress("UNUSED_PARAMETER")
+    fun createSecretStore(context: Context): SecretStore = AesGcmSecretStore(KeystoreCipherProvider())
 
     /**
      * Creates the DataStore-backed [SettingsRepository] (F01 sections 2 and 4).
@@ -33,7 +41,6 @@ object StoreModule {
      * @param rootShell used to grant storage permission for export and import.
      * @param dispatchers dispatchers; DataStore I/O uses `io`.
      */
-    @Suppress("UNUSED_PARAMETER")
     fun createSettingsRepository(
         context: Context,
         appScope: CoroutineScope,
@@ -41,5 +48,23 @@ object StoreModule {
         redactor: Redactor,
         rootShell: RootShell,
         dispatchers: DispatcherProvider,
-    ): SettingsRepository = FakeSettingsRepository()
+    ): SettingsRepository {
+        val dataStore = PreferenceDataStoreFactory.create(
+            corruptionHandler = ReplaceFileCorruptionHandler { e ->
+                Log.e("Settings", "settings file corrupt, starting from defaults", e)
+                emptyPreferences()
+            },
+            scope = CoroutineScope(dispatchers.io + SupervisorJob()),
+            produceFile = { context.preferencesDataStoreFile(DATASTORE_NAME) },
+        )
+        return DataStoreSettingsRepository(
+            dataStore = dataStore,
+            appScope = appScope,
+            secretStore = secretStore,
+            redactor = redactor,
+            storage = RootGrantStorageAccess(context, rootShell),
+            dispatchers = dispatchers,
+            appVersion = BuildConfig.VERSION_NAME,
+        )
+    }
 }
