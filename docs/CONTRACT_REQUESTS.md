@@ -35,4 +35,8 @@ Add new entries at the end, one `###` heading each:
   the same problem.
 - **Who is affected:** F00 (owns the test), F05, F07, F08, F09, F10.
 - **Requesting feature:** F07, branch `feat/F07-weather`.
-- **Status:** open
+- **Status:** accepted (2026-12-20, orchestrator as F00 owner). `PFrameNavHost` wraps every
+  route's screen in a root tagged `screen:<route>` (`SCREEN_TAG_PREFIX`); `AppShellTest`
+  navigates through the `NavHostController` and the back dispatcher, never by on-screen text.
+  F07's two workarounds in `LocationScreen` are removed. Feature screens need no test tag of
+  their own for the shell test.

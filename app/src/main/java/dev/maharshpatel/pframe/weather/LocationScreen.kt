@@ -30,12 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -45,7 +39,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.maharshpatel.pframe.R
 import dev.maharshpatel.pframe.app.AppContainer
-import dev.maharshpatel.pframe.app.Routes
 import dev.maharshpatel.pframe.core.contracts.Navigator
 import dev.maharshpatel.pframe.core.model.Place
 import dev.maharshpatel.pframe.core.model.PlaceMatch
@@ -64,8 +57,6 @@ fun LocationScreen(container: AppContainer, navigator: Navigator) {
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            // F00's AppShellTest finds each route by this tag (see docs/CONTRACT_REQUESTS.md).
-            .testTag("placeholder:${Routes.LOCATION}")
             .padding(horizontal = 32.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -259,23 +250,11 @@ private fun InlineMessage(message: LocationMessage) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.testTag("weather:message"))
 }
 
-/**
- * Back button. Its semantics text is the lowercase label because F00's AppShellTest clicks a
- * node with the exact text "back"; drop the override once that test matches "Back"
- * (docs/CONTRACT_REQUESTS.md).
- */
+/** Back button. */
 @Composable
 private fun BackButton(onClick: () -> Unit) {
-    val label = stringResource(R.string.weather_back)
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.clearAndSetSemantics {
-            role = Role.Button
-            text = AnnotatedString(label.lowercase())
-            onClick { onClick(); true }
-        },
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+    TextButton(onClick = onClick) {
+        Text(stringResource(R.string.weather_back), style = MaterialTheme.typography.labelLarge)
     }
 }
 
