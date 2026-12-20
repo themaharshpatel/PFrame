@@ -61,6 +61,12 @@ object SettingsTags {
     /** Log viewer list. */
     const val LOG_LIST = "settings_log_list"
 
+    /** Label of every segmented choice segment (also F10's Memories choice). */
+    const val SEGMENT_LABEL = dev.maharshpatel.pframe.pickers.PickerTags.SEGMENT_LABEL
+
+    /** Value bubble above a slider thumb while it is pressed or dragged. */
+    const val SLIDER_BUBBLE = "settings_slider_bubble"
+
     /** Tag of the control of catalog row [id]. */
     fun row(id: String): String = ROW_PREFIX + id
 
@@ -83,7 +89,8 @@ object SettingsCatalog {
         ),
         SettingsGroup.Overlays to listOf(
             "clock", "date_format", "weather_overlay", "photo_date", "photo_place", "photo_people",
-            "photo_description", "clock_corner", "info_corner", "overlay_style", "text_size", "overlay_preview",
+            "photo_description", "clock_corner", "info_corner", "overlay_style", "text_size", "text_color",
+            "overlay_preview",
         ),
         SettingsGroup.Weather to listOf("location", "units", "weather_api_url"),
         SettingsGroup.Schedule to listOf("active_hours", "inactive_mode", "brightness"),

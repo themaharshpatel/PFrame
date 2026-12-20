@@ -24,11 +24,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -149,42 +151,47 @@ internal fun SettingsContent(
         onExit = { vm.exit(onFinish) },
         sourcesPanel = sourcesPanel,
     )
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+    // No Surface here, so set the content colour: a Text without a colour would otherwise be
+    // black on the black background.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
         ) {
-            Text(
-                stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(
-                onClick = vm::leave,
-                modifier = Modifier.size(width = 120.dp, height = 56.dp).testTag(SettingsTags.CLOSE),
-            ) { Text(stringResource(R.string.settings_close), style = MaterialTheme.typography.titleSmall) }
-        }
-        Row(Modifier.fillMaxSize()) {
-            GroupList(state.group, vm::selectGroup)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .imePadding()
-                    .verticalScroll(rememberScrollState(), key = state.group)
-                    .padding(horizontal = 32.dp, vertical = 8.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
             ) {
                 Text(
-                    stringResource(state.group.title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    stringResource(R.string.settings_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f),
                 )
-                GroupPane(state.group, ctx)
+                TextButton(
+                    onClick = vm::leave,
+                    modifier = Modifier.size(width = 120.dp, height = 56.dp).testTag(SettingsTags.CLOSE),
+                ) { Text(stringResource(R.string.settings_close), style = MaterialTheme.typography.titleSmall) }
+            }
+            Row(Modifier.fillMaxSize()) {
+                GroupList(state.group, vm::selectGroup)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState(), key = state.group)
+                        .padding(horizontal = 32.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        stringResource(state.group.title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    GroupPane(state.group, ctx)
+                }
             }
         }
     }

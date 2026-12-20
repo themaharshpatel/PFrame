@@ -81,13 +81,13 @@
     <string name="settings_transition_none">None</string>
     <string name="settings_transition_length">Transition length</string>
     <string name="settings_fit_mode">Fit mode</string>
-    <string name="settings_fit_blur">Fit with blurred fill</string>
-    <string name="settings_fill_crop">Fill and crop</string>
+    <string name="settings_fit_blur">Fit + blur</string>
+    <string name="settings_fill_crop">Fill + crop</string>
     <string name="settings_blur_strength">Blur strength</string>
     <string name="settings_blur_light">Light</string>
     <string name="settings_blur_medium">Medium</string>
     <string name="settings_blur_strong">Strong</string>
-    <string name="settings_blur_disabled">Only for Fit with blurred fill</string>
+    <string name="settings_blur_disabled">Only for Fit + blur</string>
     <string name="settings_split_portraits">Split view for portraits</string>
 
     <!-- Overlays -->
@@ -108,6 +108,10 @@
     <string name="settings_style_solid">Solid</string>
     <string name="settings_style_blur">Blur</string>
     <string name="settings_text_size">Text size</string>
+    <string name="settings_text_color">Text colour</string>
+    <string name="settings_text_color_white">White</string>
+    <string name="settings_text_color_auto">Auto</string>
+    <string name="settings_text_color_hint">Auto picks a soft colour that stands out from the photo</string>
     <string name="settings_size_small">Small</string>
     <string name="settings_size_medium">Medium</string>
     <string name="settings_size_large">Large</string>
@@ -199,6 +203,7 @@
     <string name="settings_licence_coil">Coil: Apache License 2.0</string>
     <string name="settings_licence_okhttp">OkHttp, Retrofit: Apache License 2.0</string>
     <string name="settings_licence_open_meteo">Weather data by Open-Meteo.com, CC BY 4.0</string>
+    <string name="settings_licence_outfit">Outfit font, SIL Open Font License 1.1</string>
 
     <!-- Log viewer -->
     <string name="settings_log_title">Log</string>

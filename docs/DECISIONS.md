@@ -862,3 +862,32 @@ The `dumpsys meminfo` and `gfxinfo` parsing follows Android 10's format but is *
   licence line is listed in About.
 - Photo info lines get small leading icons; weather shows on two lines.
 
+
+## 2026-12-20 · F09 · Cosmetic pass
+
+- **Segmented choices** (`settings.Segmented` and F10's `MemoriesSetting`) fill the row width
+  with equal-width segments; labels are one line. Cause of the wrapping/clipping: M3's
+  `SingleChoiceSegmentedButtonRow` is `width(IntrinsicSize.Min)`, which sizes each segment
+  to its longest word. Fit mode labels are now "Fit + blur" / "Fill + crop" (and the blur
+  hint "Only for Fit + blur"). `MemoriesSetting` puts its choice under its title, so F08's
+  setup step 5 changes the same way. `SettingsLayoutTest` (native graphics, 1138×711 dp)
+  checks every segment label in every group. `hasVisualOverflow` is not usable there: the
+  semantics text layout is built at the full constraint width and always reports a width
+  overflow, so the test checks line count, `didExceedMaxLines`, line end and line width.
+- **Slider value bubble**: `SliderRow` uses the `SliderState` overload with a custom thumb
+  (`SliderDefaults.Thumb` plus a bubble that takes no layout space) and shows the row's value
+  text while the thumb is pressed or dragged. The value on the right stays. The Schedule
+  group's brightness slider (not a `SliderRow`) has no bubble; its percent is next to it.
+- **Black text**: the settings and log viewer screens have no `Surface`, so `Text` without a
+  colour used the default `LocalContentColor` (black) on the black background. Seen on the
+  date format samples, the group title, Test connection line titles, the days label, day
+  rows, the brightness percent, licences and the whole log viewer. `SettingsContent` now
+  provides `onBackground` as content colour, and those texts set their colour. Pickers'
+  texts all had colours. `SettingsLayoutTest.noTextIsDrawnBlack` checks every group.
+- Date format rows: radio, example ("Sun, 20 Dec"), then the pattern in small muted text,
+  all left-aligned.
+- New Overlays row "Text colour" (White / Auto) for `overlays.textColor`, in
+  `SettingsCatalog` as `text_color`. About lists "Outfit font, SIL Open Font License 1.1".
+
+**Needs frame:** segment widths and the slider bubble position at 1280×800; touch-drag
+bubble on the real panel; setup step 5 Memories row.
