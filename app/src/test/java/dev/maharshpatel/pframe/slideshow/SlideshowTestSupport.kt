@@ -79,11 +79,11 @@ class RecordingImmich(
     /** Ids whose details report a hidden person. */
     val hiddenPersonIds = mutableSetOf<String>()
 
-    override suspend fun detail(id: String): Outcome<PhotoDetail> =
-        when (val r = inner.detail(id)) {
-            is Outcome.Ok -> Outcome.Ok(r.value.copy(hasHiddenPerson = id in hiddenPersonIds))
-            is Outcome.Err -> r
-        }
+    /** The fake only knows `SampleData` ids, so a hidden id gets a synthetic detail. */
+    override suspend fun detail(id: String): Outcome<PhotoDetail> {
+        if (id in hiddenPersonIds) return Outcome.Ok(PhotoDetail(id, hasHiddenPerson = true))
+        return inner.detail(id)
+    }
 
     override suspend fun searchPage(query: PoolQuery, cursor: String?, pageSize: Int): Outcome<SearchPage> {
         searchTimes += scope.testScheduler.currentTime
