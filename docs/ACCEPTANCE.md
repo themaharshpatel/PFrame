@@ -145,6 +145,42 @@ Each comes from a spec's on-device section or a DECISIONS "needs frame" entry.
 - [ ] `adb shell dumpsys alarm` lists `dev.maharshpatel.pframe.schedule.CHANGE`; it fires with the screen off. Result: needs frame.
 - [ ] No keyguard appears after a wake. `adb shell dumpsys sensorservice` shows whether a light sensor exists. Result: needs frame.
 
+### Phones and tablets (2026-12-20, PRs #23 to #26)
+
+Frame re-check (the frame must behave exactly as before):
+
+- [ ] **Frame unchanged.** After installing the new build: landscape, same overlay sizes and
+      positions, decode at 1280×800, autostart after a power cycle, restart after a kill,
+      root screen off in inactive hours, Use as Home. Settings → System shows "Dedicated frame
+      mode: Auto (active)". Result: needs frame.
+- [ ] **Export path.** Export and import still use `/sdcard/PFrame/pframe-settings.json`.
+      Result: needs frame.
+
+Phone and tablet checks (Android 14+ phone without root, a tablet):
+
+- [ ] **Install.** The arm64 build installs and opens to setup; no "built for an older
+      version" warning. Result: needs device.
+- [ ] **Rotation.** Rotate during the slideshow: the same photo stays, no skip or repeat, the
+      image reloads at the new size. Portrait shows portrait photos alone (no split).
+      Result: needs device.
+- [ ] **Overlays on a phone.** Portrait and landscape: clock, weather and details do not
+      overlap, and stay clear of the camera cutout and gesture bar (Android 15+ edge to edge).
+      Result: needs device.
+- [ ] **Screens on a phone.** Setup, Settings (group list → group page → Back, including the
+      predictive back gesture), pickers and location are one column; no choice label is cut
+      off. Result: needs device.
+- [ ] **No kiosk without root.** Frame mode Auto shows "not active"; kiosk and root rows are
+      hidden. Reboot: PFrame does not start. Swipe it away: it does not come back. During
+      inactive hours the phone's own screen timeout applies. Result: needs device.
+- [ ] **Exact timing.** Settings → Schedule → Exact timing shows Not allowed; Allow opens
+      Android's "Alarms & reminders" page; on return it shows Allowed and the log has
+      "Alarms are exact". Result: needs device.
+- [ ] **Export on Android 11+.** Export and import go through the system file picker.
+      Result: needs device.
+- [ ] **Frame mode On on a tablet.** Turn frame mode On: landscape lock (ignored on Android
+      16+ large screens, accepted), autostart after a reboot through the background-start
+      opt-in. Result: needs device.
+
 ## 4. Release (F13 section 5)
 
 - [x] `versionName` 1.0.0, `versionCode` 1 (the first release; increment for every later one).
@@ -207,7 +243,7 @@ acceptance: P0 rows still need the Frame tick.
 | OFF-1 Disk cache 500 MB | P0 | ✓ | `CoilImageServiceTest` (disk cache, isCached, clearCache), `SettingsTest.defaultsMatchTheCatalog` | needs frame |
 | OFF-2 Offline from cache with mark | P0 | ✓ | `RoomPhotoPoolTest` (offline returns only cached), `SlideshowContentTest.offlineMarkAndHint` | needs frame |
 | OFF-3 Retry with backoff | P0 | ✓ | `OfflineRecoveryTest`, `SlideshowViewModelTest.offlineProbesWithBackoff…` | needs frame |
-| NFR-1, NFR-2 API 29, armeabi-v7a, Compose only | — | ✓ (build) | `app/build.gradle.kts` (minSdk/targetSdk 29, `abiFilters`), `assembleDebug` | needs frame |
+| NFR-1, NFR-2 API 29, armeabi-v7a, Compose only | — | ✓ (build) | `app/build.gradle.kts` (minSdk 29, targetSdk 37 since 2026-12-20, `abiFilters` armeabi-v7a + arm64-v8a), `assembleDebug` | needs frame |
 | NFR-3 Memory | — | — | only measurable on the frame (soak) | needs frame |
 | NFR-4 Smoothness | — | — | `scripts/gfx.sh` | needs frame |
 | NFR-5 Startup | — | ✓ (cached first frame) | `SlideshowViewModelTest.firstFramePrefersACachedPhotoThenFollowsThePool`, `RoomPhotoPoolTest.nextCached…` | needs frame |
