@@ -36,6 +36,8 @@ class ValidationTest {
             "https://photos.example.com/api" to "https://photos.example.com",
             "  https://photos.example.com/api/  " to "https://photos.example.com",
             "https://x:2283/sub/" to "https://x:2283/sub",
+            "https://x/api?x=1#top" to "https://x",
+            "https://IMMICH.test:443/Photos/api/" to "https://immich.test/Photos",
             "http://x" to null,
             "HTTP://x" to null,
             "ftp://x" to null,
@@ -48,6 +50,24 @@ class ValidationTest {
                 assertTrue("'$input' should be refused, got $r", r is Outcome.Err)
             } else {
                 assertEquals("'$input'", Outcome.Ok(expected), r)
+            }
+        }
+    }
+
+    @Test
+    fun f01AndF02ShareOneUrlRule() {
+        // F13: core.net.ServerUrls.normalize delegates to ServerUrl.canonical; both must agree
+        // on every https input, and the store refuses what the client marks "https required".
+        for (input in listOf(
+            "immich.test", " immich.test/ ", "https://IMMICH.test/api/", "https://immich.test:443",
+            "https://immich.test:8443/photos/api?x=1", "https://x/sub/api/#f", "http://x", "ftp://x", "",
+        )) {
+            val store = (ServerUrl.normalizeToString(input) as? Outcome.Ok)?.value
+            val net = dev.maharshpatel.pframe.core.net.ServerUrls.normalize(input)
+            if (net != null && net.startsWith("https://")) {
+                assertEquals("'$input'", net, store)
+            } else {
+                assertEquals("'$input'", null, store)
             }
         }
     }

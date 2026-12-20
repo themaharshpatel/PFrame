@@ -133,7 +133,7 @@ object SetupRules {
 
     /**
      * The F08 section 3 text of a connection [failure] (CON-6). F08 owns these texts; F10's
-     * `pickers.failureText` is a copy.
+     * `pickers.failureText` and F09 use them too.
      */
     fun failureText(failure: Failure): UiText = when (failure) {
         is Failure.Unreachable -> UiText(R.string.setup_error_unreachable)

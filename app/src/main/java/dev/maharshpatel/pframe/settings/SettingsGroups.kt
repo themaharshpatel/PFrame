@@ -77,6 +77,10 @@ import dev.maharshpatel.pframe.overlays.OverlayDetails
 import dev.maharshpatel.pframe.overlays.OverlayLayer
 import dev.maharshpatel.pframe.overlays.OverlayPhoto
 import dev.maharshpatel.pframe.pickers.failureText
+import dev.maharshpatel.pframe.setup.CheckStatus
+import dev.maharshpatel.pframe.setup.checklist
+import dev.maharshpatel.pframe.setup.resolve
+import dev.maharshpatel.pframe.setup.TestState as SetupTestState
 import dev.maharshpatel.pframe.schedule.ActiveHours
 import dev.maharshpatel.pframe.system.SystemStatus
 import java.time.DayOfWeek
@@ -241,66 +245,48 @@ internal fun validationText(failure: dev.maharshpatel.pframe.core.model.Failure)
     }
 }
 
-/** The four Test connection lines (F08 section 3). */
+/**
+ * The four Test connection lines (F08 section 3). Built by F08's [checklist] so setup and
+ * settings show the same lines, failed step and texts (F13 removed F09's copy).
+ */
 @Composable
 internal fun TestLines(test: TestState) {
     if (test == TestState.Idle) return
-    val steps = listOf(
-        R.string.settings_test_reach,
-        R.string.settings_test_version,
-        R.string.settings_test_key,
-        R.string.settings_test_permissions,
-    ).map { stringResource(it) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-        when (test) {
-            TestState.Idle -> Unit
-            TestState.Running -> steps.forEachIndexed { i, s -> TestLine(if (i == 0) LineMark.Running else LineMark.Pending, s, null) }
-            is TestState.Done -> {
-                if (test.invalidInput) {
-                    val f = (test.result as dev.maharshpatel.pframe.core.model.Outcome.Err).failure
-                    TestLine(LineMark.Failed, stringResource(R.string.settings_test_input), validationText(f))
-                    return@Column
-                }
-                when (val r = test.result) {
-                    is dev.maharshpatel.pframe.core.model.Outcome.Ok -> {
-                        val info = r.value
-                        TestLine(LineMark.Ok, steps[0], null)
-                        TestLine(LineMark.Ok, steps[1], stringResource(R.string.settings_test_immich, info.version.toString()))
-                        TestLine(LineMark.Ok, steps[2], stringResource(R.string.settings_test_signed_in, info.userName))
-                        if (info.missingPermissions.isEmpty()) {
-                            TestLine(LineMark.Ok, steps[3], null)
-                        } else {
-                            TestLine(LineMark.Warning, steps[3], stringResource(R.string.settings_test_missing, info.missingPermissions.joinToString()))
-                        }
-                    }
-                    is dev.maharshpatel.pframe.core.model.Outcome.Err -> {
-                        val failed = TestSteps.failedStep(r.failure)
-                        steps.forEachIndexed { i, s ->
-                            when {
-                                i < failed -> TestLine(LineMark.Ok, s, null)
-                                i == failed -> TestLine(LineMark.Failed, s, failureText(r.failure))
-                                else -> TestLine(LineMark.Pending, s, null)
-                            }
-                        }
-                    }
-                }
-            }
+        if (test is TestState.Done && test.invalidInput) {
+            val f = (test.result as dev.maharshpatel.pframe.core.model.Outcome.Err).failure
+            TestLine(LineMark.Failed, stringResource(R.string.settings_test_input), validationText(f))
+            return@Column
+        }
+        for (line in checklist(TestLines.asSetupState(test))) {
+            TestLine(TestLines.mark(line.status), stringResource(line.check.label), line.detail?.resolve())
         }
     }
 }
 
-/** Which Test connection step a failure belongs to. */
-internal object TestSteps {
-    /** 0 reach, 1 version, 2 API key, 3 permissions. */
-    fun failedStep(failure: dev.maharshpatel.pframe.core.model.Failure): Int = when (failure) {
-        is dev.maharshpatel.pframe.core.model.Failure.ServerTooOld -> 1
-        dev.maharshpatel.pframe.core.model.Failure.InvalidApiKey -> 2
-        is dev.maharshpatel.pframe.core.model.Failure.MissingPermission -> 3
-        else -> 0
+/** Maps F09's test state onto F08's checklist. */
+internal object TestLines {
+    /** F08's [SetupTestState] for a settings [TestState]. */
+    fun asSetupState(test: TestState): SetupTestState = when (test) {
+        TestState.Idle -> SetupTestState.Idle
+        TestState.Running -> SetupTestState.Running
+        is TestState.Done -> when (val r = test.result) {
+            is dev.maharshpatel.pframe.core.model.Outcome.Ok -> SetupTestState.Passed(r.value)
+            is dev.maharshpatel.pframe.core.model.Outcome.Err -> SetupTestState.Failed(r.failure)
+        }
+    }
+
+    /** Icon of a checklist line. */
+    fun mark(status: CheckStatus): LineMark = when (status) {
+        CheckStatus.Pending -> LineMark.Pending
+        CheckStatus.Running -> LineMark.Running
+        CheckStatus.Passed -> LineMark.Ok
+        CheckStatus.Warning -> LineMark.Warning
+        CheckStatus.Failed -> LineMark.Failed
     }
 }
 
-private enum class LineMark { Pending, Running, Ok, Warning, Failed }
+internal enum class LineMark { Pending, Running, Ok, Warning, Failed }
 
 @Composable
 private fun TestLine(mark: LineMark, title: String, detail: String?) {

@@ -787,3 +787,63 @@ transient swipe.
   editor and Test connection lines, and F10 `pickers.failureText` copies F08's texts; lint
   `UseKtx` warning in `images/BlurTransformation.kt`.
 
+
+## 2026-12-20 · F13 · Integration and release
+
+No frame and no Immich server were attached, so this pass covers everything that can be done
+off-device. Every on-device check is listed in `docs/ACCEPTANCE.md` as **needs frame**.
+
+**No fakes in release (F13 section 1 item 1).** `app.NoFakesInReleaseTest` builds the real
+`AppContainer` under Robolectric, creates every object it holds and walks their fields (PFrame
+classes and Kotlin `Lazy` holders) by reflection: no class from `core.contracts.fakes` is
+reachable. It also checks that no `src/release` or `src/debug` sources replace `main` (so the
+debug graph it walks is the release graph), and scans `src/main` so a fake is referenced only
+inside a preview function (`pickers.PickerScreens.previewState`) or a `*Previews.kt` file
+(`overlays.OverlayPreviews`). The Gradle scan was chosen over a custom lint check: a lint check
+needs a separate lint module, which is a build-file change.
+
+**Static wiring review of `AppContainer`, `PFrameApp`, `MainActivity` and every
+`<Feature>Module`: no bug found.** Every module returns its real implementation; the OkHttp
+clients share one base (F02's `NoStrayOkHttpClientsTest`); `start()` creates settings, pool,
+weather and schedule and runs F11's start actions; WorkManager gets the pool's worker factory;
+the watchdog is told about foreground, Home and Exit; the slideshow applies F12's brightness
+and calls `nextCached()` for the first frame. One test-only finding: F12's `screenOnEvents`
+registers a not-exported receiver through `ContextCompat`, which below API 33 checks the
+`<pkg>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` that androidx.core adds to the merged
+manifest. Android grants it to the app itself; Robolectric does not, so a JVM test that builds
+the whole container must grant it (the new test does). No app change.
+
+**Follow-ups from "Between Wave 3 and Wave 4":**
+
+- **One server URL rule.** F01 `core.store.ServerUrl.canonical` is now the only shape rule
+  (trim, default `https://`, lower-case scheme and host, drop default port, query, fragment,
+  trailing `/` and `/api`); `ServerUrl.normalize` adds the HTTPS-only check, and F02's
+  `core.net.ServerUrls.normalize` delegates to `canonical`. Behaviour change in F01: a URL
+  typed with a query or fragment (`https://x/api?x=1`) used to be stored with them; now it is
+  stored as `https://x`, as F02 already sent it. Test: `ValidationTest.f01AndF02ShareOneUrlRule`.
+- **Test connection lines.** F09's `TestLines` now renders F08's `setup.checklist`, so setup
+  and settings show the same four lines and texts. This fixes one difference: F09 marked a
+  `MissingPermission` failure on the Permissions line, F08 (and its spec, section 3) on the API
+  key line; both now use F08's rule. F09's seven `settings_test_*` line strings were removed.
+  Test: `SettingsRulesTest.testLinesUseSetupChecklist` replaces `testStepOfEachFailure`.
+- **Error texts.** F10's `pickers.failureText` now returns F08's `SetupRules.failureText`;
+  the eight copied `pickers_error_*` strings were removed.
+- **Header editor: not merged.** Both editors already validate with F01's `HeaderNames`, so
+  the rules are shared. The composables differ in their state: F08 edits `HeaderRow`s with
+  stable ids that are saved in the resume draft, F09 edits the `HeaderPair`s of the settings
+  draft. Merging them is a UI change that can only be checked on the frame, so it is left for
+  after v1.
+- **Lint `UseKtx`** in `images/BlurTransformation.kt`: `createBitmap(width, height)` from
+  core-ktx.
+
+**Release.** `versionName` 1.0.0, `versionCode` stays 1 (no earlier release was published).
+`CHANGELOG.md` added. No release keystore is configured on this PC
+(`~/.gradle/gradle.properties` does not exist), so `assembleRelease` builds only an unsigned
+APK; `scripts/install.sh` stops with a message in that case. `v1.0.0` is not tagged: F13
+section 5 tags it only after the acceptance checklist passes on the frame.
+
+**Scripts.** `scripts/install.sh`, `logs.sh`, `soak.sh`, `gfx.sh` (F13 section 2), plus
+`startup.sh` (NFR-5, waits for the slideshow's first `Showing` log line) and `wifi-toggle.sh`
+(NFR-7, root `svc wifi` scheduled on the frame itself because adb over Wi-Fi drops with it).
+All POSIX `sh`, pass `sh -n`, take the address only from `FRAME`, and share `scripts/frame.sh`.
+The `dumpsys meminfo` and `gfxinfo` parsing follows Android 10's format but is **needs frame**.

@@ -52,12 +52,4 @@
     <string name="pickers_retry">Retry</string>
 
     <!-- Load errors: the F08 texts, one per Failure -->
-    <string name="pickers_error_unreachable">Can\'t reach the server. Check the URL and that the frame is online.</string>
-    <string name="pickers_error_tls">Secure connection failed (TLS). Check the server\'s certificate.</string>
-    <string name="pickers_error_timeout">The server took too long to answer.</string>
-    <string name="pickers_error_rejected">Rejected before reaching Immich. A proxy or access gate refused the request; check the custom headers.</string>
-    <string name="pickers_error_api_key">Immich rejected the API key.</string>
-    <string name="pickers_error_permission">The API key lacks a needed permission: %1$s.</string>
-    <string name="pickers_error_too_old">Immich %1$s is too old. PFrame needs %2$s or newer.</string>
-    <string name="pickers_error_other">Unexpected answer from the server (%1$s).</string>
 </resources>

@@ -18,26 +18,44 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 object ServerUrl {
 
     /**
-     * Normalises what the owner typed: trim; add `https://` if there is no scheme; refuse
-     * `http://` and other schemes (NFR-9, HTTPS only); strip trailing `/` and a trailing
-     * `/api`; must parse as an [HttpUrl] with a host.
+     * The one URL shape rule, shared with F02's `core.net.ServerUrls` (F13 unified the two
+     * copies): trim; add `https://` if there is no scheme; parse as an [HttpUrl] with a host;
+     * lower-case scheme and host (by [HttpUrl]); drop the default port, query, fragment,
+     * trailing `/` and a trailing `/api`. Accepts `http` and `https` so a caller can say
+     * "https required" itself; any other scheme or an unparsable text gives null.
+     *
+     * @return the canonical URL without `/api` and without a trailing `/`, for example
+     *   `https://immich.test` or `https://immich.test:8443/photos`.
+     */
+    fun canonical(text: String): String? {
+        var s = text.trim()
+        if (s.isEmpty()) return null
+        if (!s.contains("://")) s = "https://$s"
+        val url = s.toHttpUrlOrNull() ?: return null
+        if (url.host.isEmpty()) return null
+        var path = url.encodedPath.trimEnd('/')
+        if (path.endsWith("/api", ignoreCase = true)) path = path.dropLast(4).trimEnd('/')
+        val defaultPort = HttpUrl.defaultPort(url.scheme)
+        val port = if (url.port == defaultPort) "" else ":${url.port}"
+        val host = if (url.host.contains(':')) "[${url.host}]" else url.host
+        return "${url.scheme}://$host$port$path"
+    }
+
+    /**
+     * Normalises what the owner typed with [canonical], and refuses `http://` and other
+     * schemes (NFR-9, HTTPS only).
      */
     fun normalize(text: String): Outcome<HttpUrl> {
-        var s = text.trim()
+        val s = text.trim()
         if (s.isEmpty()) return Outcome.Err(Failure.BadResponse("server URL is empty"))
         val schemeEnd = s.indexOf("://")
-        if (schemeEnd < 0) {
-            s = "https://$s"
-        } else {
+        if (schemeEnd >= 0) {
             val scheme = s.substring(0, schemeEnd).lowercase()
             if (scheme == "http") return Outcome.Err(Failure.BadResponse("https required"))
             if (scheme != "https") return Outcome.Err(Failure.BadResponse("unsupported scheme"))
         }
-        s = s.trimEnd('/')
-        if (s.endsWith("/api", ignoreCase = true)) s = s.dropLast(4).trimEnd('/')
-        val url = s.toHttpUrlOrNull()
+        val url = canonical(s)?.toHttpUrlOrNull()
             ?: return Outcome.Err(Failure.BadResponse("not a valid URL"))
-        if (url.host.isEmpty()) return Outcome.Err(Failure.BadResponse("not a valid URL"))
         return Outcome.Ok(url)
     }
 
