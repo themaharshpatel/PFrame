@@ -3,6 +3,8 @@ package dev.maharshpatel.pframe.settings
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import androidx.core.net.toUri
 import dev.maharshpatel.pframe.BuildConfig
 import dev.maharshpatel.pframe.core.contracts.HomeRole
 import dev.maharshpatel.pframe.core.contracts.RootShell
@@ -21,6 +23,12 @@ interface SettingsPlatform {
 
     /** Opens Android Settings (NAV-4). */
     fun openAndroidSettings()
+
+    /**
+     * Opens Android's "Alarms & reminders" page for PFrame (Android 12+,
+     * `ACTION_REQUEST_SCHEDULE_EXACT_ALARM` with `package:` data); does nothing below 12.
+     */
+    fun openExactAlarmSettings()
 
     /** Opens "Display over other apps" for PFrame. */
     fun openOverlaySettings()
@@ -65,6 +73,14 @@ class AndroidSettingsPlatform(
 
     override fun openAndroidSettings() {
         start(Intent(AndroidSettings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    override fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        start(
+            Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
     }
 
     override fun openOverlaySettings() {

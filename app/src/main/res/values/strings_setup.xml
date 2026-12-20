@@ -25,6 +25,7 @@
     <string name="setup_welcome_need_headers">Any extra headers your server or proxy needs (optional)</string>
     <string name="setup_import">Import settings</string>
     <string name="setup_import_hint">Reads %1$s</string>
+    <string name="setup_import_hint_picker">Pick a %1$s file you exported before</string>
     <string name="setup_import_confirm_title">Import these settings?</string>
     <string name="setup_import_confirm_server">Server: %1$s</string>
     <string name="setup_import_confirm_headers">Custom headers: %1$d</string>

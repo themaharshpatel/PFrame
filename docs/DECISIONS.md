@@ -1005,6 +1005,74 @@ behaves as before.**
   `dataExtractionRules` excludes every domain from cloud backup and device transfer (the API
   key and header values must not move to another device; settings export is the way).
 
+## 2026-12-20 · Phones and tablets: screens (F01/F07–F10)
+
+Builds the screens of F07 (location), F08 (setup), F09 (settings, log viewer) and F10
+(pickers, sources panel) on the foundations above, and F01's export/import for Android 11+.
+**The frame (Expanded, landscape, Android 10) looks and behaves as before**; the existing
+frame-size tests pass unchanged.
+
+- **One column below Medium width** (`LocalWindowSize.isCompact`, phones held upright):
+  - Settings: the list of groups full width; tapping one opens its page with a back arrow
+    and the group's title; system Back (Compose `BackHandler`, so predictive back works)
+    returns to the list, and Back on the list leaves settings as before. The page state is
+    `SettingsUiState.groupOpen` (set by `selectGroup`, cleared by `closeGroup`; "Fix" in the
+    leave dialog opens the Server page). Medium and Expanded keep the two panes. The left
+    group list now scrolls, so all groups are reachable on a phone on its side (411 dp tall);
+    on the frame every group fits, so nothing changes there.
+  - Setup: 16 dp side padding; the import button and its hint, and the API key field and
+    Test button, stack instead of sitting side by side; header rows put the value field
+    under the name (delete icon beside the name). Same in the settings header editor.
+  - Pickers: the people grid uses 112 dp cells (3 columns on a 411 dp phone; 200 dp, 5
+    columns, elsewhere as before). Titles keep one line with an ellipsis.
+  - Location: one scrolling column: current place, the search field above its results,
+    then coordinates. Medium and Expanded keep the two panes.
+  - Log viewer: Reload, Copy path and Share go on their own (wrapping) line under the title.
+  - Schedule day rows put the start and end times on a line under the day.
+- **Segmented choices never wrap or cut a label.** `pickers.SegmentedChoice` (used by F09's
+  `Segmented`/`ChoiceRow` and F10's Memories) measures the widest label; when the segments
+  can't hold it on one line (label + 60 dp for padding, check icon and border) it shows a
+  full-width dropdown with the selected label instead. Every choice on the frame still fits,
+  so the frame stays segmented (`SettingsLayoutTest` still counts its 30+ segment labels).
+- **Touch targets:** new controls are at least 48 dp; Material buttons keep their 40 dp look
+  with Material's 48 dp touch area (tests check either). No frame control changed size.
+- **Insets:** every owned screen root applies `safeDrawingPadding()` (system bars, cutout
+  and keyboard), replacing `imePadding()` at the root. On Android 10 (frame) the window
+  still fits the system windows, so Compose reports no bar insets and only the keyboard
+  inset applies, as before.
+- **Dedicated frame mode row** (Settings → System, first row, catalog id `frame_mode`):
+  Auto / On / Off bound to `system.frameMode`, applied at once (like Start on boot) so
+  `DeviceMode`, the landscape lock and the rows follow without leaving settings. The hint says
+  whether it is active now (`DeviceMode.frameModeActive`) and, for Auto, that root turns it on.
+  - Kiosk rows (Start on boot, Autostart readiness, Boot delay, Restart after crash, Use as
+    Home app) show only while frame mode is active. Open Home chooser shows while frame mode
+    is active or PFrame is the Home app (the way out must stay reachable).
+  - The Root row shows when root is `Granted` (status line), or when frame mode is `On`
+    without root (with Grant). In Auto or Off without root it is hidden.
+  - Inactive mode "Screen off" stays visible without root: F12 falls back to a black layer
+    (F12 section 3), so it is not a root-only control.
+- **Exact timing row** (Settings → Schedule, id `exact_timing`, Android 12+ only, so it is
+  not in `SettingsCatalog`, whose test runs on Android 10): "Allowed" or "Not allowed: active
+  hours and the midnight refresh may run a few minutes late", from
+  `DeviceMode.exactAlarmsAllowed`. "Allow" calls `watchdog.exitOnPurpose()` and then
+  `SettingsPlatform.openExactAlarmSettings()` (`ACTION_REQUEST_SCHEDULE_EXACT_ALARM`,
+  `package:<packageName>`, new task). The row updates on return because `MainActivity.onResume`
+  calls `deviceMode.refresh()`.
+- **Export and import on Android 11+ (F01 + F08 + F09):** Android 10 keeps
+  `/sdcard/PFrame/pframe-settings.json` exactly as before. From Android 11
+  (`SettingsDocuments.usePicker`), export opens the system "create document" picker
+  (`application/json`, suggested name `pframe-settings.json`) and import the "open document"
+  picker (JSON, plain text or octet-stream, since pushed files often have no JSON type);
+  setup's "Import settings" does the same. No storage permission is involved. The ViewModel
+  raises a one-shot request, the screen launches the picker (telling the watchdog first, since
+  the picker is outside PFrame) and the result comes back through the launcher, which survives
+  rotation. `core.store.SettingsDocuments`/`AndroidSettingsDocuments` open the content
+  streams on the IO dispatcher and never throw; `SettingsRepository.exportTo(OutputStream)`
+  and `importFrom(InputStream)` write and parse the same JSON as the file versions
+  (see `docs/CONTRACT_REQUESTS.md`).
+- **Previews:** screen previews use `@AllScreensPreview` (frame, phone, tablet).
+- **Robolectric:** `Config.NEWEST_SDK` in 4.18.1 is Android 17 (API 37), used for the
+  Android 12+ and 11+ checks; the frame default stays SDK 29.
 ## 2026-12-20 · Phones and tablets: F04/F05/F06
 
 Builds on "Phones and tablets: foundations". **The frame behaves as before** (Expanded,

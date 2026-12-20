@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +42,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import dev.maharshpatel.pframe.R
 import dev.maharshpatel.pframe.core.model.Failure
+import dev.maharshpatel.pframe.core.ui.LocalWindowSize
 import dev.maharshpatel.pframe.setup.SetupRules
 import dev.maharshpatel.pframe.setup.resolve
 
@@ -69,6 +71,12 @@ object PickerTags {
 
     /** Label of a segmented choice segment (Memories here, and every F09 segmented row). */
     const val SEGMENT_LABEL = "segment_label"
+
+    /** The dropdown that replaces a segmented choice whose labels don't fit (phones). */
+    const val SEGMENT_DROPDOWN = "segment_dropdown"
+
+    /** Menu item [label] of that dropdown. */
+    fun segmentOption(label: String) = "segment_option:$label"
 
     /** Row or grid cell of item [id]. */
     fun row(id: String) = "pickers:row:$id"
@@ -115,11 +123,13 @@ internal fun PickerTopBar(title: String, onBack: () -> Unit, onDone: () -> Unit)
         TextButton(onClick = onBack, modifier = Modifier.testTag(PickerTags.BACK)) {
             Text(stringResource(R.string.pickers_back), style = MaterialTheme.typography.labelLarge)
         }
-        Spacer(Modifier.size(16.dp))
+        Spacer(Modifier.size(if (LocalWindowSize.current.isCompact) 4.dp else 16.dp))
         Text(
             title,
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Button(onClick = onDone, modifier = Modifier.testTag(PickerTags.DONE)) {
@@ -194,7 +204,9 @@ internal fun SkeletonRows() {
                 Spacer(Modifier.size(16.dp))
                 Box(
                     Modifier
-                        .size(width = 320.dp, height = 24.dp)
+                        .widthIn(max = 320.dp)
+                        .fillMaxWidth()
+                        .height(24.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )

@@ -288,7 +288,7 @@ class SettingsViewModelTest {
                 else Outcome.Ok(Unit)
         }
         val vm = SettingsViewModel(repo, f.immich, { f.pool }, f.images, f.root, f.home, f.watchdog, f.platform, this,
-            dev.maharshpatel.pframe.core.contracts.fakes.FakeDispatcherProvider(dispatcher))
+            dev.maharshpatel.pframe.core.contracts.fakes.FakeDispatcherProvider(dispatcher), f.deviceMode, f.documents)
         vm.export(includeSecrets = true)
         advanceUntilIdle()
         assertEquals(FileAction.Export(true), vm.uiState.value.storagePrompt)

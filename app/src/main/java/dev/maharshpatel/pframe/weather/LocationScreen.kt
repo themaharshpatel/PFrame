@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -42,7 +45,8 @@ import dev.maharshpatel.pframe.app.AppContainer
 import dev.maharshpatel.pframe.core.contracts.Navigator
 import dev.maharshpatel.pframe.core.model.Place
 import dev.maharshpatel.pframe.core.model.PlaceMatch
-import dev.maharshpatel.pframe.core.ui.FramePreview
+import dev.maharshpatel.pframe.core.ui.AllScreensPreview
+import dev.maharshpatel.pframe.core.ui.LocalWindowSize
 import dev.maharshpatel.pframe.core.ui.PFrameTheme
 
 /**
@@ -53,11 +57,13 @@ import dev.maharshpatel.pframe.core.ui.PFrameTheme
  */
 @Composable
 fun LocationScreen(container: AppContainer, navigator: Navigator) {
+    val compact = LocalWindowSize.current.isCompact
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 32.dp, vertical = 16.dp),
+            .safeDrawingPadding()
+            .padding(horizontal = if (compact) 16.dp else 32.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BackButton(onClick = navigator::back)
@@ -66,6 +72,8 @@ fun LocationScreen(container: AppContainer, navigator: Navigator) {
                 stringResource(R.string.weather_location_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.height(16.dp))
@@ -111,7 +119,8 @@ fun LocationPicker(
 
 /**
  * Stateless content of the location picker: current place and coordinates on the left, search
- * and results on the right (landscape frame).
+ * and results on the right (landscape frame). Below Medium width (phones) one scrolling
+ * column: current place, the search field above its results, then coordinates.
  */
 @Composable
 fun LocationContent(
@@ -124,45 +133,31 @@ fun LocationContent(
     onSaveCoordinates: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CurrentPlaceCard(state.place)
-            TextButton(onClick = onToggleCoordinates) {
-                Text(
-                    stringResource(if (state.coordinatesOpen) R.string.weather_hide_coordinates else R.string.weather_enter_coordinates),
-                    style = MaterialTheme.typography.labelLarge,
-                )
+    if (LocalWindowSize.current.isCompact) {
+        LazyColumn(modifier = modifier.testTag("weather:column"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item(key = "place") { CurrentPlaceCard(state.place) }
+            item(key = "search") { SearchField(state.query, onQueryChange) }
+            item(key = "status") { SearchStatus(state) }
+            items(state.results, key = { it.id }) { match ->
+                ResultRow(match, onClick = { onResultSelected(match) })
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             }
-            if (state.coordinatesOpen) {
-                CoordinateField(state.latitude, onLatitudeChange, R.string.weather_latitude, "weather:latitude")
-                CoordinateField(state.longitude, onLongitudeChange, R.string.weather_longitude, "weather:longitude")
-                state.coordinatesMessage?.let { InlineMessage(it) }
-                Button(onClick = onSaveCoordinates) {
-                    Text(stringResource(R.string.weather_save_coordinates), style = MaterialTheme.typography.labelLarge)
+            item(key = "coordinates") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CoordinatesSection(state, onToggleCoordinates, onLatitudeChange, onLongitudeChange, onSaveCoordinates)
                 }
             }
         }
+        return
+    }
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CurrentPlaceCard(state.place)
+            CoordinatesSection(state, onToggleCoordinates, onLatitudeChange, onLongitudeChange, onSaveCoordinates)
+        }
         Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = onQueryChange,
-                label = { Text(stringResource(R.string.weather_search_label)) },
-                supportingText = { Text(stringResource(R.string.weather_search_hint), style = MaterialTheme.typography.bodySmall) },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("weather:search"),
-            )
-            if (state.searching) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                    Spacer(Modifier.size(12.dp))
-                    Text(stringResource(R.string.weather_searching), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            state.searchMessage?.let { InlineMessage(it) }
+            SearchField(state.query, onQueryChange)
+            SearchStatus(state)
             LazyColumn(Modifier.fillMaxWidth()) {
                 items(state.results, key = { it.id }) { match ->
                     ResultRow(match, onClick = { onResultSelected(match) })
@@ -170,6 +165,63 @@ fun LocationContent(
                 }
             }
         }
+    }
+}
+
+/** "Enter coordinates" toggle and, when open, the two fields and Save. */
+@Composable
+private fun CoordinatesSection(
+    state: LocationUiState,
+    onToggleCoordinates: () -> Unit,
+    onLatitudeChange: (String) -> Unit,
+    onLongitudeChange: (String) -> Unit,
+    onSaveCoordinates: () -> Unit,
+) {
+    TextButton(onClick = onToggleCoordinates) {
+        Text(
+            stringResource(if (state.coordinatesOpen) R.string.weather_hide_coordinates else R.string.weather_enter_coordinates),
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+    if (state.coordinatesOpen) {
+        CoordinateField(state.latitude, onLatitudeChange, R.string.weather_latitude, "weather:latitude")
+        CoordinateField(state.longitude, onLongitudeChange, R.string.weather_longitude, "weather:longitude")
+        state.coordinatesMessage?.let { InlineMessage(it) }
+        Button(onClick = onSaveCoordinates) {
+            Text(stringResource(R.string.weather_save_coordinates), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** The place search field. */
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        label = { Text(stringResource(R.string.weather_search_label)) },
+        supportingText = { Text(stringResource(R.string.weather_search_hint), style = MaterialTheme.typography.bodySmall) },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("weather:search"),
+    )
+}
+
+/** "Searching…" and the search message, under the field. */
+@Composable
+private fun SearchStatus(state: LocationUiState) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.searching) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                Spacer(Modifier.size(12.dp))
+                Text(stringResource(R.string.weather_searching), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        state.searchMessage?.let { InlineMessage(it) }
     }
 }
 
@@ -208,6 +260,7 @@ private fun ResultRow(match: PlaceMatch, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 8.dp)
             .testTag("weather:result:${match.id}"),
@@ -264,7 +317,7 @@ internal fun regionLine(admin1: String?, country: String?): String? =
         .joinToString(", ")
         .ifEmpty { null }
 
-@FramePreview
+@AllScreensPreview
 @Composable
 private fun LocationContentPreview() {
     PFrameTheme {

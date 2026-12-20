@@ -46,6 +46,12 @@ object SettingsTags {
     /** Prefix of every catalog row's control. */
     const val ROW_PREFIX = "settings_row:"
 
+    /** One-column layout: the list of groups. */
+    const val GROUP_LIST = "settings_group_list"
+
+    /** One-column layout: back arrow of a group's page. */
+    const val GROUP_BACK = "settings_group_back"
+
     /** Close button. */
     const val CLOSE = "settings_close"
 
@@ -95,7 +101,7 @@ object SettingsCatalog {
         SettingsGroup.Weather to listOf("location", "units", "weather_api_url"),
         SettingsGroup.Schedule to listOf("active_hours", "inactive_mode", "brightness"),
         SettingsGroup.System to listOf(
-            "start_on_boot", "boot_delay", "restart_after_crash", "use_as_home", "root_status", "cache_size",
+            "frame_mode", "start_on_boot", "boot_delay", "restart_after_crash", "use_as_home", "root_status", "cache_size",
             "open_android_settings", "open_home_chooser", "export_settings", "import_settings", "view_log", "exit",
         ),
         SettingsGroup.About to listOf("app_version", "immich_version", "device_id", "licences"),

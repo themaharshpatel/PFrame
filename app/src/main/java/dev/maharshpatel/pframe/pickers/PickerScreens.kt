@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -48,7 +49,8 @@ import dev.maharshpatel.pframe.core.contracts.Navigator
 import dev.maharshpatel.pframe.core.contracts.fakes.SampleData
 import dev.maharshpatel.pframe.core.model.PickerMode
 import dev.maharshpatel.pframe.core.model.Settings
-import dev.maharshpatel.pframe.core.ui.FramePreview
+import dev.maharshpatel.pframe.core.ui.AllScreensPreview
+import dev.maharshpatel.pframe.core.ui.LocalWindowSize
 import dev.maharshpatel.pframe.core.ui.PFrameTheme
 
 /**
@@ -216,9 +218,11 @@ internal fun PeoplePickerContent(
         onDone = onDone,
         onBack = onBack,
     ) {
-        // 200 dp cells give 5 columns on the frame's 1138 dp width.
+        // 200 dp cells give 5 columns on the frame's 1138 dp width; 112 dp cells give 3 on a
+        // phone held upright.
+        val cell = if (LocalWindowSize.current.isCompact) PERSON_CELL_MIN_COMPACT else PERSON_CELL_MIN
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(PERSON_CELL_MIN),
+            columns = GridCells.Adaptive(cell),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -247,7 +251,8 @@ private fun PickerFrame(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 32.dp, vertical = 16.dp),
+            .safeDrawingPadding()
+            .padding(horizontal = if (LocalWindowSize.current.isCompact) 16.dp else 32.dp, vertical = 16.dp),
     ) {
         PickerTopBar(title, onBack, onDone)
         PickerSearchField(state.query, searchHint, onQueryChange)
@@ -385,6 +390,7 @@ private fun PersonCell(row: PickerRow, imageLoader: ImageLoader, onToggle: (Stri
 private const val DISABLED_ALPHA = 0.45f
 private val FACE_SIZE = 96.dp
 private val PERSON_CELL_MIN = 200.dp
+private val PERSON_CELL_MIN_COMPACT = 112.dp
 
 private fun previewState(kind: PickerKind, mode: PickerMode): PickerUiState {
     val rows = when (kind) {
@@ -396,7 +402,7 @@ private fun previewState(kind: PickerKind, mode: PickerMode): PickerUiState {
     return PickerUiState(kind, mode, loading = false, rows = rows, chips = listOf(PickerChip(rows[0].item.id, rows[0].item.name)))
 }
 
-@FramePreview
+@AllScreensPreview
 @Composable
 private fun AlbumPickerPreview() {
     PFrameTheme {
@@ -408,7 +414,7 @@ private fun AlbumPickerPreview() {
     }
 }
 
-@FramePreview
+@AllScreensPreview
 @Composable
 private fun PeoplePickerPreview() {
     PFrameTheme {
