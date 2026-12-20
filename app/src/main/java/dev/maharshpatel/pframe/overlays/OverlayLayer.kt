@@ -4,6 +4,7 @@
  */
 package dev.maharshpatel.pframe.overlays
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -55,8 +56,32 @@ object OverlayTags {
     /** The date under the clock. */
     const val DATE = "overlays_date"
 
-    /** The weather row. */
+    /** The weather row (both lines). */
     const val WEATHER_ROW = "overlays_weather_row"
+
+    /** Weather line 1: icon and current temperature. */
+    const val WEATHER_NOW = "overlays_weather_now"
+
+    /** Weather line 2: condition text and today's range. */
+    const val WEATHER_DETAIL = "overlays_weather_detail"
+
+    /** The weather condition icon. */
+    const val WEATHER_ICON = "overlays_weather_icon"
+
+    /** Icon before the memory label. */
+    const val ICON_MEMORY = "overlays_icon_memory"
+
+    /** Icon before the photo date. */
+    const val ICON_DATE = "overlays_icon_date"
+
+    /** Icon before the place. */
+    const val ICON_PLACE = "overlays_icon_place"
+
+    /** Icon before the people. */
+    const val ICON_PEOPLE = "overlays_icon_people"
+
+    /** Icon before the description. */
+    const val ICON_DESCRIPTION = "overlays_icon_description"
 
     /** An info block; in split view there are two. */
     const val INFO_BLOCK = "overlays_info_block"
@@ -67,6 +92,15 @@ private val CornerMargin = 32.dp
 
 /** Gap between an info block stacked above the clock block. */
 private val StackGap = 12.dp
+
+/** Tabular digits, so the clock does not jiggle as digits change. */
+private const val TABULAR = "tnum"
+
+/** Icon before an info line, as a share of the line's text size. */
+private const val LINE_ICON_SCALE = 0.9f
+
+/** Gap between a line icon and its text, as a share of the text size. */
+private const val LINE_ICON_GAP = 0.4f
 
 /**
  * All overlays over the photo (OVL-1 to OVL-6, F06). Fills its parent; draw it above the
@@ -231,45 +265,120 @@ private fun ClockBlock(
     OverlayPanel(
         style = settings.style,
         backdrop = backdrop,
+        textColor = settings.textColor,
         horizontalAlignment = corner.horizontal(),
         modifier = Modifier.testTag(OverlayTags.CLOCK_BLOCK),
     ) {
         clock.time?.let { time ->
-            Row(Modifier.testTag(OverlayTags.TIME), verticalAlignment = Alignment.Bottom) {
-                ShadowText(time.time, sizes.time.sp, fontWeight = FontWeight.Light, maxLines = 1)
+            Row(Modifier.testTag(OverlayTags.TIME)) {
+                ShadowText(
+                    text = time.time,
+                    fontSize = sizes.time.sp,
+                    modifier = Modifier.alignByBaseline(),
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = ClockFont,
+                    fontFeatureSettings = TABULAR,
+                    lineHeightScale = 1.05f,
+                    maxLines = 1,
+                )
                 time.marker?.let { marker ->
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width((sizes.time * 0.08f).dp))
                     ShadowText(
                         text = marker,
-                        fontSize = (sizes.time * 0.38f).sp,
-                        modifier = Modifier.padding(bottom = (sizes.time * 0.2f).dp),
+                        fontSize = sizes.marker.sp,
+                        modifier = Modifier.alignByBaseline(),
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = ClockFont,
                         maxLines = 1,
                     )
                 }
             }
         }
         clock.date?.let {
-            ShadowText(it, sizes.date.sp, modifier = Modifier.testTag(OverlayTags.DATE), maxLines = 1)
+            ShadowText(
+                text = it,
+                fontSize = sizes.date.sp,
+                modifier = Modifier.testTag(OverlayTags.DATE),
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = ClockFont,
+                maxLines = 1,
+            )
         }
-        clock.weather?.let { WeatherRow(it, sizes, Modifier.testTag(OverlayTags.WEATHER_ROW)) }
+        clock.weather?.let {
+            WeatherRow(it, sizes, corner.horizontal(), Modifier.testTag(OverlayTags.WEATHER_ROW))
+        }
     }
 }
 
-/** Icon, current temperature, short text, `H 12° L 4°` (OVL-2). */
+/**
+ * Weather on two lines (OVL-2, cosmetic pass): icon and current temperature, larger; then
+ * the short text and `H 12° L 4°` at date size.
+ */
 @Composable
-private fun WeatherRow(weather: WeatherNow, sizes: OverlayTextSizes, modifier: Modifier = Modifier) {
+private fun WeatherRow(
+    weather: WeatherNow,
+    sizes: OverlayTextSizes,
+    horizontalAlignment: Alignment.Horizontal,
+    modifier: Modifier = Modifier,
+) {
     val kind = OverlayFormat.weatherKind(weather.code, weather.isDay)
-    val iconSize = with(LocalDensity.current) { (sizes.date * 1.2f).sp.toDp() }
-    Row(modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        ShadowIcon(kind.icon, iconSize)
-        Spacer(Modifier.width(8.dp))
-        ShadowText(OverlayFormat.currentTemp(weather.temp, weather.unit), sizes.date.sp, maxLines = 1)
-        kind.text?.let {
-            Spacer(Modifier.width(12.dp))
-            ShadowText(stringResource(it), sizes.date.sp, maxLines = 1)
+    val iconSize = with(LocalDensity.current) { (sizes.weatherNow * 1.1f).sp.toDp() }
+    val condition = kind.text?.let { stringResource(it) }
+    Column(modifier.padding(top = 4.dp), horizontalAlignment = horizontalAlignment) {
+        Row(Modifier.testTag(OverlayTags.WEATHER_NOW), verticalAlignment = Alignment.CenterVertically) {
+            ShadowIcon(kind.icon, iconSize, Modifier.testTag(OverlayTags.WEATHER_ICON))
+            Spacer(Modifier.width(8.dp))
+            ShadowText(
+                text = OverlayFormat.currentTemp(weather.temp, weather.unit),
+                fontSize = sizes.weatherNow.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = ClockFont,
+                fontFeatureSettings = TABULAR,
+                maxLines = 1,
+            )
         }
-        Spacer(Modifier.width(12.dp))
-        ShadowText(OverlayFormat.highLow(weather.high, weather.low), sizes.date.sp, maxLines = 1)
+        ShadowText(
+            text = OverlayFormat.weatherDetail(condition, weather.high, weather.low),
+            fontSize = sizes.date.sp,
+            modifier = Modifier.testTag(OverlayTags.WEATHER_DETAIL),
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = ClockFont,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * One info line: a small icon centred on the first line, then the text. The icon stays at
+ * the start of the line in every corner.
+ */
+@Composable
+private fun IconLine(
+    @DrawableRes icon: Int,
+    iconTag: String,
+    text: String,
+    sizeSp: Float,
+    align: TextAlign,
+    maxLines: Int,
+    fontWeight: FontWeight = FontWeight.Normal,
+) {
+    val density = LocalDensity.current
+    val lineHeight = with(density) { (sizeSp * 1.2f).sp.toDp() }
+    val iconSize = with(density) { (sizeSp * LINE_ICON_SCALE).sp.toDp() }
+    val gap = with(density) { (sizeSp * LINE_ICON_GAP).sp.toDp() }
+    Row(verticalAlignment = Alignment.Top) {
+        Box(Modifier.height(lineHeight), contentAlignment = Alignment.Center) {
+            ShadowIcon(icon, iconSize, Modifier.testTag(iconTag))
+        }
+        Spacer(Modifier.width(gap))
+        ShadowText(
+            text = text,
+            fontSize = sizeSp.sp,
+            modifier = Modifier.weight(1f, fill = false),
+            fontWeight = fontWeight,
+            textAlign = align,
+            maxLines = maxLines,
+        )
     }
 }
 
@@ -296,21 +405,30 @@ private fun InfoBlock(
         OverlayPanel(
             style = settings.style,
             backdrop = backdrop,
+            textColor = settings.textColor,
             horizontalAlignment = corner.horizontal(),
             modifier = Modifier.widthIn(max = maxWidth).testTag(OverlayTags.INFO_BLOCK),
         ) {
             lines.memoryYears?.let { years ->
-                ShadowText(
+                IconLine(
+                    icon = R.drawable.overlays_ic_memory,
+                    iconTag = OverlayTags.ICON_MEMORY,
                     text = pluralStringResource(R.plurals.overlays_years_ago, years, years),
-                    fontSize = (sizes.info * 0.8f).sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = align,
+                    sizeSp = sizes.info * 0.8f,
+                    align = align,
                     maxLines = 1,
+                    fontWeight = FontWeight.Medium,
                 )
             }
-            lines.date?.let { ShadowText(it, sizes.info.sp, textAlign = align, maxLines = 1) }
-            lines.place?.let { ShadowText(it, sizes.info.sp, textAlign = align, maxLines = 2) }
-            lines.people?.let { ShadowText(it, sizes.info.sp, textAlign = align, maxLines = 2) }
+            lines.date?.let {
+                IconLine(R.drawable.overlays_ic_date, OverlayTags.ICON_DATE, it, sizes.info, align, maxLines = 1)
+            }
+            lines.place?.let {
+                IconLine(R.drawable.overlays_ic_place, OverlayTags.ICON_PLACE, it, sizes.info, align, maxLines = 2)
+            }
+            lines.people?.let {
+                IconLine(R.drawable.overlays_ic_people, OverlayTags.ICON_PEOPLE, it, sizes.info, align, maxLines = 2)
+            }
             lines.description?.let {
                 Description(it, sizes.info, align, hideIfLong = hideLongDescription)
             }
@@ -324,20 +442,24 @@ private fun InfoBlock(
  */
 @Composable
 private fun Description(text: String, sizeSp: Float, align: TextAlign, hideIfLong: Boolean) {
+    val line: @Composable () -> Unit = {
+        IconLine(R.drawable.overlays_ic_description, OverlayTags.ICON_DESCRIPTION, text, sizeSp, align, maxLines = 1)
+    }
     if (!hideIfLong) {
-        ShadowText(text, sizeSp.sp, textAlign = align, maxLines = 1)
+        line()
         return
     }
     val measurer = rememberTextMeasurer()
+    val iconPx = with(LocalDensity.current) { (sizeSp * (LINE_ICON_SCALE + LINE_ICON_GAP)).sp.roundToPx() }
     BoxWithConstraints {
         val maxWidthPx = constraints.maxWidth
-        val fits = remember(text, sizeSp, maxWidthPx) {
+        val fits = remember(text, sizeSp, maxWidthPx, iconPx) {
             maxWidthPx == Constraints.Infinity || measurer.measure(
                 text = text,
                 style = TextStyle(fontSize = sizeSp.sp),
-                constraints = Constraints(maxWidth = maxWidthPx),
+                constraints = Constraints(maxWidth = (maxWidthPx - iconPx).coerceAtLeast(1)),
             ).lineCount <= 1
         }
-        if (fits) ShadowText(text, sizeSp.sp, textAlign = align, maxLines = 1)
+        if (fits) line()
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import dev.maharshpatel.pframe.core.contracts.fakes.SampleData
 import dev.maharshpatel.pframe.core.model.Corner
 import dev.maharshpatel.pframe.core.model.OverlayStyle
+import dev.maharshpatel.pframe.core.model.OverlayTextColor
 import dev.maharshpatel.pframe.core.model.Settings
 import dev.maharshpatel.pframe.core.model.TextSize
 import dev.maharshpatel.pframe.core.model.Units
@@ -30,20 +31,36 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 // Compose previews of the overlays for a quick visual review (F06 section 6): each corner,
-// each style and each size, on a white and on a black photo, plus split view. Screenshot
-// tests are not required.
+// each style and each size, on a white and on a black photo, plus split view, and the text
+// colours (White and Auto) on white, black, mid-grey and saturated photos. Screenshot tests
+// are not required.
 
-/** One preview case: overlay settings over a white or black photo. */
-class OverlayPreviewCase(val settings: Settings.Overlays, val whitePhoto: Boolean, val split: Boolean = false) {
+/** The flat stand-in photo of a preview, top and bottom colours of its gradient. */
+enum class PreviewPhoto(val top: Color, val bottom: Color) {
+    /** Bright white. */
+    White(Color.White, Color(0xFFE8F0FF)),
+
+    /** Near black. */
+    Black(Color.Black, Color(0xFF1A2230)),
+
+    /** Mid grey, the hardest case for contrast. */
+    MidGrey(Color(0xFF7A7A7A), Color(0xFF747474)),
+
+    /** Saturated orange to teal. */
+    Saturated(Color(0xFFFF6A00), Color(0xFF008C8C)),
+}
+
+/** One preview case: overlay settings over a stand-in photo. */
+class OverlayPreviewCase(val settings: Settings.Overlays, val photo: PreviewPhoto, val split: Boolean = false) {
     override fun toString(): String =
-        "${settings.clockCorner}/${settings.infoCorner} ${settings.style} ${settings.textSize}" +
-            (if (whitePhoto) " white" else " black") + (if (split) " split" else "")
+        "${settings.clockCorner}/${settings.infoCorner} ${settings.style} ${settings.textSize} " +
+            "${settings.textColor} ${photo.name}" + (if (split) " split" else "")
 }
 
 private val previewSettings = Settings.Overlays(photoPeople = true, photoDescription = true)
 
 private fun onBoth(settings: Settings.Overlays, split: Boolean = false) =
-    listOf(OverlayPreviewCase(settings, true, split), OverlayPreviewCase(settings, false, split))
+    listOf(OverlayPreviewCase(settings, PreviewPhoto.White, split), OverlayPreviewCase(settings, PreviewPhoto.Black, split))
 
 /** Clock and info corners, including both in one corner (stacked). */
 class CornerCases : PreviewParameterProvider<OverlayPreviewCase> {
@@ -79,6 +96,19 @@ class SplitCases : PreviewParameterProvider<OverlayPreviewCase> {
         ).asSequence()
 }
 
+/** White and Auto text colour on every stand-in photo, without a panel and with Blur. */
+class ColorCases : PreviewParameterProvider<OverlayPreviewCase> {
+    override val values = listOf(OverlayStyle.None, OverlayStyle.Blur).flatMap { style ->
+        OverlayTextColor.entries.flatMap { color ->
+            PreviewPhoto.entries.map { OverlayPreviewCase(previewSettings.copy(style = style, textColor = color), it) }
+        }
+    }.asSequence()
+}
+
+@Preview(name = "Colours", device = FRAME_DEVICE)
+@Composable
+private fun ColorsPreview(@PreviewParameter(ColorCases::class) case: OverlayPreviewCase) = OverlayPreview(case)
+
 @Preview(name = "Corners", device = FRAME_DEVICE)
 @Composable
 private fun CornersPreview(@PreviewParameter(CornerCases::class) case: OverlayPreviewCase) = OverlayPreview(case)
@@ -97,8 +127,8 @@ private fun SplitPreview(@PreviewParameter(SplitCases::class) case: OverlayPrevi
 
 @Composable
 private fun OverlayPreview(case: OverlayPreviewCase) {
-    val base = if (case.whitePhoto) Color.White else Color.Black
-    val accent = if (case.whitePhoto) Color(0xFFE8F0FF) else Color(0xFF1A2230)
+    val base = case.photo.top
+    val accent = case.photo.bottom
     val background = previewBitmap(base, accent)
     val weather = SampleData.weather
     val now = ZonedDateTime.ofInstant(weather.fetchedAt.plusSeconds(600), ZoneOffset.UTC)
@@ -130,12 +160,18 @@ private fun OverlayPreview(case: OverlayPreviewCase) {
     }
 }
 
-/** A small gradient bitmap standing in for F04's blurred background. */
+/** A small gradient bitmap standing in for F04's blurred background, darkened x0.75 like F04's. */
 private fun previewBitmap(top: Color, bottom: Color): ImageBitmap {
     val image = ImageBitmap(64, 40)
     val paint = Paint().apply {
-        shader = LinearGradientShader(Offset.Zero, Offset(0f, 40f), listOf(top, bottom))
+        shader = LinearGradientShader(Offset.Zero, Offset(0f, 40f), listOf(top.dimmed(), bottom.dimmed()))
     }
     Canvas(image).drawRect(Rect(0f, 0f, 64f, 40f), paint)
     return image
 }
+
+private fun Color.dimmed(): Color = Color(
+    red * OverlayColors.BACKGROUND_DIM,
+    green * OverlayColors.BACKGROUND_DIM,
+    blue * OverlayColors.BACKGROUND_DIM,
+)

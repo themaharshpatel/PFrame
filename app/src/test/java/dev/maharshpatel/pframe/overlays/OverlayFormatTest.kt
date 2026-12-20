@@ -176,9 +176,25 @@ class OverlayFormatTest {
 
     @Test
     fun textSizesTable() {
-        assertEquals(OverlayTextSizes(48f, 20f, 16f), OverlayFormat.textSizes(TextSize.Small))
-        assertEquals(OverlayTextSizes(64f, 26f, 20f), OverlayFormat.textSizes(TextSize.Medium))
-        assertEquals(OverlayTextSizes(84f, 32f, 24f), OverlayFormat.textSizes(TextSize.Large))
+        assertEquals(OverlayTextSizes(64f, 22f, 16f), OverlayFormat.textSizes(TextSize.Small))
+        assertEquals(OverlayTextSizes(88f, 28f, 20f), OverlayFormat.textSizes(TextSize.Medium))
+        assertEquals(OverlayTextSizes(112f, 34f, 24f), OverlayFormat.textSizes(TextSize.Large))
+    }
+
+    @Test
+    fun markerAndWeatherSizesScale() {
+        val medium = OverlayFormat.textSizes(TextSize.Medium)
+        val large = OverlayFormat.textSizes(TextSize.Large)
+        assertEquals(medium.time * 0.36f, medium.marker, 0.001f)
+        assertTrue(large.marker > medium.marker)
+        assertEquals(medium.date * 1.4f, medium.weatherNow, 0.001f)
+    }
+
+    @Test
+    fun weatherDetailJoinsConditionAndRange() {
+        assertEquals("Rain · H 12° L 4°", OverlayFormat.weatherDetail("Rain", 12.2, 3.6))
+        assertEquals("H 12° L 4°", OverlayFormat.weatherDetail(null, 12.0, 4.0))
+        assertEquals("H 12° L 4°", OverlayFormat.weatherDetail(" ", 12.0, 4.0))
     }
 
     @Test
