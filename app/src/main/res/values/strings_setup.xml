@@ -1,5 +1,93 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Owned by F08 (setup). Names start with "setup_". English only. -->
 <resources>
-    <string name="setup_placeholder">First-run setup, built by F08</string>
+    <!-- Frame -->
+    <string name="setup_step_of">Step %1$d of %2$d</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_next">Next</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_finish">Finish</string>
+    <string name="setup_cancel">Cancel</string>
+
+    <!-- Step titles -->
+    <string name="setup_title_welcome">Welcome to PFrame</string>
+    <string name="setup_title_server">Immich server</string>
+    <string name="setup_title_headers">Custom headers</string>
+    <string name="setup_title_key">API key</string>
+    <string name="setup_title_photos">Photos to show</string>
+    <string name="setup_title_location">Location for weather</string>
+
+    <!-- Welcome -->
+    <string name="setup_welcome_intro">PFrame shows photos from your Immich server. You need:</string>
+    <string name="setup_welcome_need_url">The address of your Immich server, for example photos.example.com</string>
+    <string name="setup_welcome_need_key">An Immich API key with these 6 read permissions:</string>
+    <string name="setup_welcome_need_key_extra">asset.statistics is optional; without it photo counts are slower.</string>
+    <string name="setup_welcome_need_headers">Any extra headers your server or proxy needs (optional)</string>
+    <string name="setup_import">Import settings</string>
+    <string name="setup_import_hint">Reads %1$s</string>
+    <string name="setup_import_confirm_title">Import these settings?</string>
+    <string name="setup_import_confirm_server">Server: %1$s</string>
+    <string name="setup_import_confirm_headers">Custom headers: %1$d</string>
+    <string name="setup_import_confirm_key_yes">API key and header values: included</string>
+    <string name="setup_import_confirm_key_no">API key and header values: not included, enter them in the next steps</string>
+    <string name="setup_import_apply">Import</string>
+    <string name="setup_import_done">Settings imported. Check each step and test the connection.</string>
+    <string name="setup_import_not_found">No settings file at %1$s.</string>
+    <string name="setup_import_bad_file">This settings file can\'t be used (%1$s).</string>
+    <string name="setup_import_no_permission">PFrame needs storage access to read the settings file.</string>
+
+    <!-- Server -->
+    <string name="setup_server_label">Server URL</string>
+    <string name="setup_server_placeholder">photos.example.com</string>
+    <string name="setup_server_preview">Will connect to %1$s</string>
+    <string name="setup_server_error_https">PFrame needs https. Plain http is not allowed.</string>
+    <string name="setup_server_error_scheme">Use an https:// address.</string>
+    <string name="setup_server_error_invalid">This is not a valid server address.</string>
+
+    <!-- Headers -->
+    <string name="setup_headers_intro">Headers sent with every request to your Immich server, for example for an access gate in front of it. Most servers need none.</string>
+    <string name="setup_headers_empty">No custom headers.</string>
+    <string name="setup_headers_add">Add header</string>
+    <string name="setup_headers_name">Name</string>
+    <string name="setup_headers_value">Value</string>
+    <string name="setup_headers_delete">Delete header</string>
+    <string name="setup_headers_error_name_needed">Name needed</string>
+    <string name="setup_headers_error_name_chars">Only letters, digits and - ! # $ %% &amp; \' * + . ^ _ ` | ~ are allowed</string>
+    <string name="setup_headers_error_name_reserved">%1$s is set by PFrame</string>
+    <string name="setup_headers_error_value_needed">Value needed</string>
+
+    <!-- Key -->
+    <string name="setup_key_label">API key</string>
+    <string name="setup_key_show">Show</string>
+    <string name="setup_key_hide">Hide</string>
+    <string name="setup_key_test">Test connection</string>
+    <string name="setup_key_testing">Testing…</string>
+    <string name="setup_key_test_hint">Next is available once the connection test passes.</string>
+    <string name="setup_check_reach">Reach server</string>
+    <string name="setup_check_version">Server version</string>
+    <string name="setup_check_version_value">Immich %1$s</string>
+    <string name="setup_check_key">API key</string>
+    <string name="setup_check_key_value">Signed in as %1$s</string>
+    <string name="setup_check_permissions">Permissions</string>
+    <string name="setup_check_permissions_ok">All needed permissions</string>
+    <string name="setup_check_permissions_missing">Missing: %1$s. PFrame may not show everything.</string>
+    <string name="setup_check_passed">Connection works. Settings saved.</string>
+
+    <!-- Connection errors (F08 section 3, CON-6) -->
+    <string name="setup_error_unreachable">Can\'t reach the server. Check the URL and that the frame is online.</string>
+    <string name="setup_error_tls">Secure connection failed (TLS). Check the server\'s certificate.</string>
+    <string name="setup_error_timeout">The server took too long to answer.</string>
+    <string name="setup_error_rejected">Rejected before reaching Immich. A proxy or access gate refused the request; check the custom headers.</string>
+    <string name="setup_error_api_key">Immich rejected the API key.</string>
+    <string name="setup_error_permission">The API key lacks a needed permission: %1$s.</string>
+    <string name="setup_error_too_old">Immich %1$s is too old. PFrame needs %2$s or newer.</string>
+    <string name="setup_error_other">Unexpected answer from the server (%1$s).</string>
+
+    <!-- Photos -->
+    <string name="setup_photos_intro">Choose what the frame shows. Date and rating filters are in Settings later.</string>
+
+    <!-- Location -->
+    <string name="setup_location_intro">Search for your town to show the weather on the frame.</string>
+    <string name="setup_location_skip">Skip, no weather</string>
+    <string name="setup_location_saved">Weather for %1$s</string>
 </resources>

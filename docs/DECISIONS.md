@@ -582,6 +582,73 @@ Decisions where the spec leaves room or could not be followed literally:
 are showing; the midnight alarm firing with the screen off; `pool-refresh` visible in
 `adb shell dumpsys jobscheduler`.
 
+## 2026-12-20 · F08 · First-run setup
+
+F08's spec marks no facts as **assumption**. Choices where the spec leaves room:
+
+- **Steps are a state machine, not a nested `NavHost`.** `SetupViewModel.step` is a
+  `SetupStep` whose `route` is `setup/welcome` … `setup/location`; the screen swaps the step
+  content and system Back goes one step back. Reasons: the flow is strictly linear, Next is
+  gated by ViewModel state, and resume must land on a stored step, which a nested graph's
+  start destination makes awkward. The pickers (F10) still navigate on the app's
+  `NavController` through `Navigator`; the setup ViewModel lives on the `setup` back stack
+  entry, so drafts survive the trip.
+- **Resume draft in F08's own DataStore file** `setup_draft.preferences_pb` (key
+  `setup.draftJson`: step route, URL as typed, header names), written on every change of
+  those, not into `Settings`. Writing the draft URL into `Settings.server` would change the
+  active configuration during "Run setup again" before Test connection passes. The draft is
+  removed at Finish and at Cancel.
+- **SavedStateHandle holds step, URL, header names and the photo draft, not the API key or
+  header values** (CON-7: saved instance state is a plain Bundle). After process death the
+  key and values come back from the saved settings if a server was configured, otherwise the
+  owner types them again. Rotation is not an issue (landscape only; the ViewModel survives).
+- **Test connection success saves at once** (URL, headers, key, `isConfigured = true`) with
+  one `SettingsRepository.update`; F01 encrypts the secrets with the `SecretStore`. This is
+  what the section 6 test asks, and step 5's live match count needs the saved server. Any
+  edit of URL, headers or key afterwards resets the test, and Next on step 4 needs a new pass.
+  Finish then saves the photo sources, sets `isConfigured` again, calls
+  `PhotoPool.rebuild("setup finished")` in `appScope` and opens the slideshow (back stack
+  cleared by `Navigator.toSlideshow`). Finish without a passed test and without a configured
+  server (only possible after an odd resume) goes to the key step instead.
+- **Inputs are validated before `update`** with `ServerUrl.normalizeToString` and
+  `HeaderNames.validate` (F01 is lenient); errors are inline: http → "PFrame needs https…",
+  other scheme → "Use an https:// address.", otherwise "This is not a valid server address.";
+  header name empty → "Name needed", reserved → "<name> is set by PFrame", else the allowed
+  characters. A row with a name and an empty value shows "Value needed". Header names are
+  trimmed when sent and saved. Duplicate names are allowed (F01 allows them).
+- **Checklist from one call.** `testConnection` returns only the final `Outcome`, so while it
+  runs "Reach server" spins and the rest wait. On failure, the failed line is chosen by
+  failure type (F02 section 5 order): `ServerTooOld` → Server version; `InvalidApiKey` and
+  `MissingPermission` → API key; everything else → Reach server. Lines before it are ticked.
+- **Missing permissions are a warning, never a blocker** (spec section 3), including
+  `asset.statistics`, which F02 lists and without which counting is only slower. The welcome
+  step lists the 6 needed read permissions and calls `asset.statistics` optional.
+- **F08 owns the CON-6 error texts** (`strings_setup.xml`, `SetupRules.failureText`, which
+  returns a `UiText` so the mapping is unit-tested without Android). `ServerTooOld` uses the
+  failure's `required` version (3.4.0 today) instead of a fixed "3.4.0". The "other" detail
+  is the same as F10's copy: `BadResponse.detail`, `HTTP <code>`, `HTTP 404`, `root`, or the
+  cause's class name. F10's `pickers.failureText` is a copy and can be switched to these
+  strings later (F13).
+- **Import settings (welcome step)** reads `SettingsFiles.defaultFile()` with
+  `importFrom`, shows a confirmation (server, number of headers, whether secrets are in the
+  file). On confirm, every group except `server` is saved at once; the server URL, headers
+  and key go into the drafts, so they become active only when Test connection passes. If
+  F01 returns `MissingPermission("storage")`, setup asks for the storage permissions once and
+  retries.
+- **Cancel** is shown on the welcome step when a server is already configured ("Run setup
+  again"), so the owner is not trapped in setup (setup is opened with a cleared back stack).
+  It drops the draft and opens the slideshow; saved settings are unchanged.
+- **Location step**: F07's `LocationPicker` saves the place itself; "Skip, no weather" and
+  Finish both finish (skip does not clear a place chosen earlier). Next is labelled "Finish"
+  there, and "Skip" on the headers step while there are no rows.
+- `photoPool` is passed to the ViewModel as a provider and read only at Finish, so opening
+  setup does not create the pool (which would start WorkManager in `AppShellTest`).
+
+**On-device checks — needs frame:**
+- `imePadding()` with the manifest's `adjustResize` (no edge-to-edge): the focused field must
+  sit above the keyboard without double padding on the frame's keyboard.
+- The storage permission prompt for Import on the frame's Android Go build.
+- A full first run against the owner's server, including a proxy that needs custom headers.
 ## 2026-12-20 · F05 · Slideshow
 
 **Assumption: a swipe down starting below the top 15 % opens settings when it is longer than
