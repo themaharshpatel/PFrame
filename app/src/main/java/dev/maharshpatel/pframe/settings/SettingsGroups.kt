@@ -63,6 +63,7 @@ import dev.maharshpatel.pframe.core.model.FitMode
 import dev.maharshpatel.pframe.core.model.HeaderPair
 import dev.maharshpatel.pframe.core.model.InactiveMode
 import dev.maharshpatel.pframe.core.model.OverlayStyle
+import dev.maharshpatel.pframe.core.model.OverlayTextColor
 import dev.maharshpatel.pframe.core.model.PhotoDetail
 import dev.maharshpatel.pframe.core.model.PhotoOrder
 import dev.maharshpatel.pframe.core.model.Place
@@ -301,7 +302,7 @@ private fun TestLine(mark: LineMark, title: String, detail: String?) {
             }
         }
         Column {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             if (detail != null) {
                 Hint(detail, color = if (mark == LineMark.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -417,7 +418,7 @@ private fun DateRangeRow(filter: DateFilter, onChange: (DateFilter) -> Unit) {
                         modifier = Modifier.width(160.dp).semantics { contentDescription = "days" },
                     )
                     Gap(12)
-                    Text(stringResource(R.string.settings_days), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_days), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
             is DateFilter.Between -> Row(
@@ -575,8 +576,10 @@ private fun OverlaysGroup(ctx: GroupContext) {
             ) {
                 RadioButton(selected = o.datePattern == pattern, onClick = null)
                 Gap(12)
-                Text(sample, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Hint(pattern)
+                // Example first in the normal text colour, then the pattern, small and muted.
+                Text(sample, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                Gap(16)
+                Text(pattern, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     })
@@ -618,6 +621,17 @@ private fun OverlaysGroup(ctx: GroupContext) {
         ),
         selected = o.textSize,
         onSelect = { s -> set { it.copy(textSize = s) } },
+    )
+    ChoiceRow(
+        "text_color",
+        stringResource(R.string.settings_text_color),
+        options = listOf(
+            OverlayTextColor.White to stringResource(R.string.settings_text_color_white),
+            OverlayTextColor.Auto to stringResource(R.string.settings_text_color_auto),
+        ),
+        selected = o.textColor,
+        hint = stringResource(R.string.settings_text_color_hint),
+        onSelect = { c -> set { it.copy(textColor = c) } },
     )
     SettingRow("overlay_preview", stringResource(R.string.settings_overlay_preview), below = {
         OverlayPreviewCard(ctx.state.draft, ctx.now, ctx.weather)
@@ -823,7 +837,7 @@ private fun ScheduleGroup(ctx: GroupContext) {
                     modifier = Modifier.weight(1f).semantics { contentDescription = title },
                 )
                 Gap(12)
-                Text(SettingsFormat.percent(b.level), style = MaterialTheme.typography.bodyLarge)
+                Text(SettingsFormat.percent(b.level), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             }
         }
     })
@@ -858,7 +872,7 @@ private fun nextChangeText(schedule: Settings.Schedule, now: ZonedDateTime): Str
 private fun DayRow(name: String, window: ActiveWindow?, onChange: (ActiveWindow?) -> Unit) {
     var editing by remember { mutableStateOf<Boolean?>(null) } // true = start, false = end
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.width(180.dp))
+        Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(180.dp))
         Switch(
             checked = window != null,
             onCheckedChange = { on -> onChange(if (on) DEFAULT_WINDOW else null) },
@@ -867,7 +881,7 @@ private fun DayRow(name: String, window: ActiveWindow?, onChange: (ActiveWindow?
         Gap(16)
         if (window != null) {
             OutlinedButton(onClick = { editing = true }) { Text(SettingsFormat.time(window.start)) }
-            Text("  –  ", style = MaterialTheme.typography.bodyLarge)
+            Text("  –  ", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             OutlinedButton(onClick = { editing = false }) { Text(SettingsFormat.time(window.end)) }
         } else {
             Hint(stringResource(R.string.settings_day_off))
@@ -1051,7 +1065,10 @@ private fun AboutGroup(ctx: GroupContext) {
             R.string.settings_licence_okhttp,
             R.string.settings_licence_open_meteo,
             R.string.overlays_icons_license,
-        ).forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Default) }
+            R.string.settings_licence_outfit,
+        ).forEach {
+            Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontFamily = FontFamily.Default)
+        }
     })
 }
 

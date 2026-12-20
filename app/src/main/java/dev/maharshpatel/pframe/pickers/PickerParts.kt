@@ -67,6 +67,9 @@ object PickerTags {
     /** Retry icon of the match line. */
     const val MATCH_RETRY = "pickers:matchRetry"
 
+    /** Label of a segmented choice segment (Memories here, and every F09 segmented row). */
+    const val SEGMENT_LABEL = "segment_label"
+
     /** Row or grid cell of item [id]. */
     fun row(id: String) = "pickers:row:$id"
 

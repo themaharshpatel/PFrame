@@ -172,7 +172,8 @@ fun SourcesPanel(
 }
 
 /**
- * Memories setting (SRC-13): segmented Off, Mix in, Memories first, with its title.
+ * Memories setting (SRC-13): its title, and under it a full-width segmented Off, Mix in,
+ * Memories first (equal segments, labels on one line).
  *
  * @param mode current mode.
  * @param onChange receives the chosen mode.
@@ -185,30 +186,43 @@ fun MemoriesSetting(mode: MemoriesMode, onChange: (MemoriesMode) -> Unit, modifi
         MemoriesMode.MixIn to R.string.pickers_memories_mix_in,
         MemoriesMode.First to R.string.pickers_memories_first,
     )
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp),
-    ) {
+    Column(modifier.fillMaxWidth()) {
         Text(
             stringResource(R.string.pickers_memories),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.padding(vertical = 8.dp),
         )
-        SingleChoiceSegmentedButtonRow {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             options.forEachIndexed { index, (value, label) ->
                 SegmentedButton(
                     selected = mode == value,
                     onClick = { onChange(value) },
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+                    SegmentLabel(stringResource(label))
                 }
             }
         }
     }
+}
+
+/**
+ * The label of one segment of a segmented choice: one line, tagged
+ * [PickerTags.SEGMENT_LABEL] so layout tests can check it is not wrapped or clipped. Also
+ * used by F09's segmented rows.
+ *
+ * @param text the label.
+ */
+@Composable
+fun SegmentLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        modifier = Modifier.testTag(PickerTags.SEGMENT_LABEL),
+    )
 }
 
 /**

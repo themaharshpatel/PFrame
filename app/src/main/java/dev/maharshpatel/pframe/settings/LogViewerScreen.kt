@@ -132,6 +132,7 @@ internal fun LogViewerContent(lines: List<String>?, pullCommand: String, onBack:
             Text(
                 stringResource(R.string.settings_log_title),
                 style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
             OutlinedButton(onClick = onReload) { Text(stringResource(R.string.settings_log_reload)) }
@@ -149,6 +150,7 @@ internal fun LogViewerContent(lines: List<String>?, pullCommand: String, onBack:
                     stringResource(R.string.settings_log_path, pullCommand),
                     style = MaterialTheme.typography.bodyMedium,
                     fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
@@ -159,7 +161,13 @@ internal fun LogViewerContent(lines: List<String>?, pullCommand: String, onBack:
             else -> SelectionContainer(Modifier.weight(1f)) {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag(SettingsTags.LOG_LIST)) {
                     itemsIndexed(lines) { _, line ->
-                        Text(line, fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 18.sp)
+                        Text(
+                            line,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                 }
             }

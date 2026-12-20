@@ -81,7 +81,7 @@ class SettingsScreenTest {
         val f = fixture()
         show(f)
         compose.onNodeWithTag(SettingsTags.group(SettingsGroup.Slideshow)).performClick()
-        compose.onNodeWithText("Fill and crop").performClick()
+        compose.onNodeWithText("Fill + crop").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Strong").assertIsNotEnabled()
     }
