@@ -13,6 +13,11 @@ concurrency:
 permissions:
   contents: write
 
+env:
+  # Unit tests run on JDK 21: Robolectric's native runtime crashes under JDK 25 on Linux.
+  ORG_GRADLE_PROJECT_pframe.testJavaVersion: "21"
+  ORG_GRADLE_PROJECT_org.gradle.java.installations.fromEnv: JAVA_HOME_21_X64,JAVA_HOME_25_X64
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -22,7 +27,10 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "25"
+          # 21 runs the Robolectric tests (they crash under 25 on Linux); 25 runs Gradle.
+          java-version: |
+            21
+            25
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: true
