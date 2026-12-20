@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Owned by F05 (slideshow). Names start with "slideshow_". English only. -->
 <resources>
-    <string name="slideshow_placeholder">Slideshow, built by F05</string>
+    <string name="slideshow_no_photos">No photos to show</string>
+    <string name="slideshow_no_photos_detail">No photo matches the photo settings. Swipe down from the top to open settings.</string>
+    <string name="slideshow_loading">Loading photos…</string>
+    <string name="slideshow_loading_progress">Loading photos… %1$d%%</string>
+    <string name="slideshow_not_configured">No server is set up. Tap to set up.</string>
+    <string name="slideshow_swipe_hint">Swipe down from the top for settings</string>
+    <string name="slideshow_offline">Offline, showing saved photos</string>
+    <string name="slideshow_paused">Paused</string>
+    <string name="slideshow_playing">Playing</string>
 </resources>

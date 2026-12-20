@@ -581,3 +581,70 @@ Decisions where the spec leaves room or could not be followed literally:
 **On-device checks: needs frame.** Build time and memory for the owner's library while photos
 are showing; the midnight alarm firing with the screen off; `pool-refresh` visible in
 `adb shell dumpsys jobscheduler`.
+
+## 2026-12-20 · F05 · Slideshow
+
+**Assumption: a swipe down starting below the top 15 % opens settings when it is longer than
+200 dp — needs frame.** Coded as the spec says (`GestureRules.LONG_SWIPE_DP`); drop it if it
+misfires on the real screen. The other gesture thresholds (top 15 %, 80 dp, thirds) are the
+spec's and covered by `GestureRulesTest`.
+
+Decisions that differ from the spec or fill a gap:
+
+- **`FLAG_KEEP_SCREEN_ON` is owned by F12**, superseding F05 section 6: the slideshow calls
+  `schedule.BrightnessEffect(container)` once and never sets the flag itself.
+  `InactiveBlackLayer` is drawn above the photo, overlays and status marks; the gesture
+  handler sits on the root, so touches still reach it.
+- **Screen state:** the loop does not start a turn while `ScreenController.state` is `Off`; a
+  turn that fell due meanwhile runs as soon as the screen is on again. Any gesture (tap or
+  swipe) while the state is not `On` calls `scheduleService.wakeForMinutes(5)` and does
+  nothing else (no navigation, no pause).
+- **Not configured** (F05 section 8): without a configured server the screen creates nothing
+  (no ViewModel, no pool, no loop), shows "No server is set up. Tap to set up." and any touch
+  opens `setup`. It opens `setup` by itself only when the server stops being configured while
+  the slideshow is shown (remembered with `rememberSaveable`). Reason: `MainActivity` already
+  starts at `setup` without a server, and F00's `AppShellTest` shows the slideshow route with
+  default (unconfigured) settings on a plain `Application`, where an automatic redirect or
+  creating the real pool (WorkManager not initialised) would fail it.
+- **State shape:** `Frame.Single`/`Split` hold `SlidePhoto(ref, loaded)` (the ref gives the
+  memory "years ago" value) plus a `key` per shown frame and its `direction`.
+  `SlideMessage.Loading(progress)` has a nullable progress (unknown unless the pool is
+  `Building`). `SlideshowUiState.details` holds `PhotoDetail`s of the photos on screen; they
+  are fetched only when one of the photo info overlays is on.
+- **Messages:** `NoPhotos` when the last `next()` returned null and the pool is `Empty` (drawn
+  over the last photo if there is one); `Loading` only while nothing was shown yet. Once a
+  photo was shown, no turn ever clears it.
+- **Load failures:** `NotFound` drops the photo and tries the next (max 5 per turn, then one
+  interval). `BadResponse`/`Unknown` (undecodable) drop the photo on its second failure, so a
+  broken file cannot block F03's pool, which returns the same unmarked photo again. Any other
+  failure (connectivity, auth) keeps the current photo and waits one interval; nothing is
+  dropped.
+- **Waiting:** a turn with no photo available ends early when `PhotoPool.state` changes (for
+  example the first build finishing), not only after one interval. Taps queue commands; a
+  right tap shows the next photo and restarts the interval; resuming from pause restarts the
+  full interval.
+- **Split view:** the first ref in `peekNext(10)` (other than the photo itself) with
+  `height > width` is loaded; only that one candidate is tried per turn. Split halves are
+  always fitted over their own blurred background (when F04 made one), with an 8 dp black gap,
+  so each half is 4 dp narrower than the halves F06 lays out its info blocks in.
+- **Previous:** skips back-stack photos already on screen (so going back from a split frame
+  does not show its left photo alone), shows a `Single`, and calls `markShown`, which F03
+  ignores for back-stack entries. The next turn replays the forward back stack.
+- **Transitions:** an `Animatable` (linear, `transitionMs`) read inside `graphicsLayer`
+  instead of `animateFloatAsState`, so only the draw phase runs per animation frame. Slide
+  moves only the incoming frame over the outgoing one (from the left when going back). The
+  ViewModel drops the outgoing frame after `transitionMs`.
+- **Immersive mode** is undone (bars shown, decor fits system windows) when the slideshow
+  leaves composition, so settings screens keep their normal layout.
+- **Recovery** (section 7): the probe is `searchPage(PoolQuery.from(photos), null, pageSize = 1)`;
+  its success clears F03's offline mode through `lastCallFailure`. Stale means pool `Empty`,
+  `Failed`, or `Ready` older than `refreshHours`; the check also runs when offline mode ends
+  through another call before a probe succeeds. `registerDefaultNetworkCallback.onAvailable`
+  ends the current backoff wait at once.
+- **Not done here:** NFR-5's "show the newest cached photo first" — F05 has no contract to ask
+  the pool for its newest cached entry; the first photo is whatever `PhotoPool.next()` gives.
+
+**On-device checks — need frame** (F05 section 10): 24 h run at 10 s (no stutter, flat
+memory); Wi-Fi off 10 minutes (offline mark, keeps going from cache, recovers by itself); the
+three tap zones and the swipe down with a finger; immersive mode staying hidden after a
+transient swipe.
