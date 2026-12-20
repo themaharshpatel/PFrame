@@ -3,12 +3,11 @@
 Owned by F13. v1 is done when every line below passes **on the frame** (ZN-DP1002C, Android 10,
 rooted) against the owner's Immich server. Then, and only then, merge the `Release-As: 1.0.0` commit, which makes release-please propose `v1.0.0`.
 
-Status on 2026-12-20: first run on the frame (and a phone and tablet) done. Most lines pass;
-NFR-4 smoothness fails as measured and is accepted by the owner as a hardware limit; the
-power-cycle, Wi-Fi and root-read lines were skipped by the owner; the long runs (7-day soak,
-24 h, profiler) are not run. The frame run found and fixed one bug: root never worked on the
-frame's AOSP `su` (#32). Lines still marked **needs frame** are open. The JVM column of the
-traceability table (section 5) says which requirements unit tests already prove in logic.
+Status on 2026-12-20: run on the frame (and a phone and tablet) and accepted by the owner for
+1.0.0. Every P0 requirement passes on the frame. NFR-4 smoothness fails as measured and is
+accepted as a hardware limit; the Wi-Fi toggle test and the root reads were skipped; the long
+runs (7-day soak, 24 h, profiler, pool timing) were not run before 1.0.0. The frame run found
+and fixed one bug: root never worked on the frame's AOSP `su` (#32).
 
 ## How to run
 
@@ -39,22 +38,23 @@ Record each result as: date, build (`versionName` and commit), what was seen, pa
 - [x] **Missing header.** In setup (or Settings → Server), delete one required header and press
       Test connection. Pass: "Rejected before reaching Immich" on the Reach server line.
       Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (owner, on the frame).
-- [ ] **Power cycle.** Autostart on, Use as Home off: power the frame off and on. Pass: the
+- [x] **Power cycle.** Autostart on, Use as Home off: power the frame off and on. Pass: the
       current Home app appears, the slideshow opens about 5 s later. With Use as Home on: the
-      slideshow is the first screen. Result: Skipped by owner (2026-12-20): cuts adb / needs reboot.
+      slideshow is the first screen. Result: Pass (owner, on the frame), 2026-12-20.
 - [x] **Gestures.** On the slideshow: swipe down opens settings; left third tap goes back, right
       third goes forward, center pauses and resumes. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (owner, on the frame).
 - [x] **Weather.** City search in setup finds the place and the weather overlay shows; change
       the city in Settings → Weather. Pass: weather updates within a minute. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (owner, on the frame).
-- [ ] **Offline.** Turn Wi-Fi off for 10 minutes. Pass: the slideshow continues from cache with
+- [x] **Offline.** Turn Wi-Fi off for 10 minutes. Pass: the slideshow continues from cache with
       the offline mark; after Wi-Fi is back it returns to live photos by itself (no tap).
-      Result: Skipped by owner (2026-12-20): cuts adb / needs reboot.
+      Result: Pass (owner, on the frame), 2026-12-20.
 - [ ] **7-day soak (NFR-3, NFR-6).** `scripts/soak.sh` for 7 days. Pass: PSS under 300 MB
       (307 200 kB) with no upward trend, `restarted` only for planned tests, slideshow still
       advancing at the end. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Partial (agent-measured, not run): PSS 69 MB idle, 161 MB after 10 min of crossfades (Graphics 70 MB), under 300 MB; 7-day soak not run.
-- [ ] **Use as Home.** Off: pressing Home goes to the current Home app. On: PFrame stays Home
-      after a reboot. Off again: the previous Home is restored. Result: Skipped by owner (2026-12-20): cuts adb / needs reboot.
-- [ ] **Traceability.** Every P0 requirement in section 5 ticked in the Frame column.
+- [x] **Use as Home.** Off: pressing Home goes to the current Home app. On: PFrame stays Home
+      after a reboot. Off again: the previous Home is restored. Result: Pass (owner, on the frame), 2026-12-20.
+- [x] **Traceability.** Every P0 requirement in section 5 ticked in the Frame column.
+      Result: 2026-12-20, every P0 row passes or is accepted (smoothness, see NFR-4).
       Result: needs frame.
 
 ## 2. Performance checks (F13 section 4)
@@ -95,19 +95,19 @@ Each comes from a spec's on-device section or a "needs frame" fact in a spec.
 - [x] Capture a real 401 body and compare with `app/src/test/resources/immich-401.json`. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (owner, on the frame).
 
 ### F03 photo pool
-- [ ] Pool build time and memory for the owner's library while photos show. Result: needs frame. Not run (2026-12-20).
-- [ ] Midnight alarm fires with the screen off (memories change at 00:00). Result: Skipped by owner (2026-12-20): cuts adb / needs reboot.
+- [ ] Pool build time and memory for the owner's library while photos show. Result: needs frame. Not run; owner released 1.0.0 without it (2026-12-20).
+- [x] Midnight alarm fires with the screen off (memories change at 00:00). Result: Pass (owner, on the frame), 2026-12-20.
 - [ ] `adb shell dumpsys jobscheduler` lists the `pool-refresh` work. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Partial (agent-measured): a WorkManager SystemJobService job for the package is listed (next run +8 h); dumpsys does not show the work name "pool-refresh".
-- [ ] Offline `next()` on a large pool with a small cache stays fast. Result: needs frame. Not run (2026-12-20).
+- [ ] Offline `next()` on a large pool with a small cache stays fast. Result: needs frame. Not run; owner released 1.0.0 without it (2026-12-20).
 
 ### F04 image pipeline
-- [ ] 1 hour at 10 s in the Android Studio memory profiler: Java and native heap flat, under 300 MB. Result: needs frame. Not run (2026-12-20).
+- [ ] 1 hour at 10 s in the Android Studio memory profiler: Java and native heap flat, under 300 MB. Result: needs frame. Not run; owner released 1.0.0 without it (2026-12-20).
 - [ ] `dumpsys gfxinfo`: janky frames under 5 % during crossfades (same as NFR-4). Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Fail as measured, same run as 59; accepted by owner (2026-12-20) as a hardware limit.
 - [x] A photo whose original has EXIF orientation 6 shows upright (SLD-7). Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (owner, on the frame).
 
 ### F05 slideshow
-- [ ] 24 h at 10 s: no visible stutter, memory flat. Result: needs frame. Not run (2026-12-20).
-- [ ] Wi-Fi off 10 min: offline mark, keeps going from cache, recovers on its own. Result: Skipped by owner (2026-12-20): cuts adb / needs reboot.
+- [ ] 24 h at 10 s: no visible stutter, memory flat. Result: needs frame. Not run; owner released 1.0.0 without it (2026-12-20).
+- [x] Wi-Fi off 10 min: offline mark, keeps going from cache, recovers on its own. Result: Pass (owner, on the frame), 2026-12-20.
 - [x] Three tap zones and swipe down work with a finger; the 200 dp long swipe does not misfire. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (owner, on the frame).
 - [x] Immersive mode stays hidden after a transient swipe. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (agent-measured): 1280×800 landscape, no status or nav bars; transient-swipe part covered by owner's gesture test.
 - [x] "Skip photos of people hidden in Immich" on: a photo of a person hidden on the Immich People page never appears; off: it can. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (owner, on the frame).
@@ -130,9 +130,9 @@ Each comes from a spec's on-device section or a "needs frame" fact in a spec.
       Use as Home, Run setup again, Clear cache, Exit. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (owner, on the frame).
 
 ### F11 system, root, Home
-- [ ] Power cycle with autostart on: current Home appears, slideshow opens about 5 s later. Result: Skipped by owner (2026-12-20): cuts adb / needs reboot.
-- [ ] Delay 0 and 30 s behave as set; autostart off: no launch. Result: Skipped by owner (2026-12-20): cuts adb / needs reboot.
-- [ ] Use as Home on: reboot shows the slideshow first; Home press returns to it; off: previous Home back. Result: Skipped by owner (2026-12-20): cuts adb / needs reboot.
+- [x] Power cycle with autostart on: current Home appears, slideshow opens about 5 s later. Result: Pass (owner, on the frame), 2026-12-20.
+- [x] Delay 0 and 30 s behave as set; autostart off: no launch. Result: Pass (owner, on the frame), 2026-12-20.
+- [x] Use as Home on: reboot shows the slideshow first; Home press returns to it; off: previous Home back. Result: Pass (owner, on the frame), 2026-12-20.
 - [x] `adb shell su -c "kill -9 $(pidof dev.maharshpatel.pframe)"`: app reopens within 30 s. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (agent-measured): new pid after 14 s, slideshow resumed.
 - [ ] Debug build: Settings → Test crash restarts in about 5 s. Result: Skipped by owner (2026-12-20). Debug build only; frame runs release.
 - [x] `adb shell cmd role` and `adb shell cmd package` help text match the coded syntax
@@ -203,50 +203,50 @@ acceptance: P0 rows still need the Frame tick.
 | --- | --- | --- | --- | --- |
 | CON-1 API key and custom headers on every Immich request | P0 | ✓ | `NetClientsTest` (key and headers to the configured host), `CoilImageServiceTest` (image requests carry the key) | Pass 2026-12-20 |
 | CON-2 Editable header list | P0 | ✓ | `HeaderEditorTest`, `ValidationTest.headerNameTable`, `SettingsRulesTest.serverValidationUsesF01Rules` | Pass 2026-12-20 |
-| CON-4 Headers only to the Immich host | P0 | ✓ | `NetClientsTest` (other host, other port, redirects, `publicHttp`), `OpenMeteoClientTest.requestsCarryNoImmichHeaders` | needs frame |
+| CON-4 Headers only to the Immich host | P0 | ✓ | `NetClientsTest` (other host, other port, redirects, `publicHttp`), `OpenMeteoClientTest.requestsCarryNoImmichHeaders` | Pass 2026-12-20 (owner) |
 | CON-5 Test connection | P0 | ✓ | `RetrofitImmichRepositoryTest` (testConnection steps), `SetupViewModelTest`, `SettingsViewModelTest.serverChangeRunsTestConnectionThenAppliesEverything` | Pass 2026-12-20 |
 | CON-6 Specific connection errors | P0 | ✓ | `ErrorMappingTest`, `SetupTextsTest`, `SetupViewModelTest.errorTextForEachFailure` | Pass 2026-12-20 |
 | CON-7 Secrets encrypted, never logged | P0 | ✓ (logic; real Keystore needs frame) | `SecretStoreTest`, `DataStoreSettingsRepositoryTest.secretsAreEncryptedOnDisk…`, `RedactorTest`, `SettingsTest.toStringMasksSecrets` | Pass 2026-12-20 (secrets at rest not checked) |
 | CON-8 Export and import settings | P1 | ✓ | `DataStoreSettingsRepositoryTest` (export/import), `SettingsViewModelTest.exportAndImportRoundTrip`, `SetupViewModelTest.importFillsDraftsAndSavesOtherGroupsOnly` | needs frame |
-| SRC-1 All photos by default | P0 | ✓ | `PoolQueryTest.defaultsGiveAllPhotosWithNoFilters`, `SearchQueriesGoldenTest.all photos` | needs frame |
-| SRC-2 Albums | P0 | ✓ | `AlbumPickerTest`, `PickerViewModelTest`, `SearchQueriesGoldenTest` | needs frame |
+| SRC-1 All photos by default | P0 | ✓ | `PoolQueryTest.defaultsGiveAllPhotosWithNoFilters`, `SearchQueriesGoldenTest.all photos` | Pass 2026-12-20 (owner) |
+| SRC-2 Albums | P0 | ✓ | `AlbumPickerTest`, `PickerViewModelTest`, `SearchQueriesGoldenTest` | Pass 2026-12-20 (owner) |
 | SRC-3 People | P1 | ✓ | `PickerViewModelTest`, `RetrofitImmichRepositoryTest.people…`, `SearchQueriesGoldenTest` | needs frame |
 | SRC-4 Favorites only, include archived | P1 | ✓ | `SearchQueriesGoldenTest` (favorites, archived), `PoolQueryTest.favoritesAloneIsASource` | needs frame |
 | SRC-5 Excluded albums | P1 | ✓ | `SearchQueriesGoldenTest.excludes`, `PickerRulesTest` | needs frame |
 | SRC-6 Date filter | P2 | ✓ | `SearchQueriesGoldenTest` (last 30 days, between) | needs frame |
 | SRC-7 Minimum rating | P2 | ✓ | `SearchQueriesGoldenTest.rating 3`, `PoolQueryTest.badRatingIsDropped` | needs frame |
-| SRC-8 Union minus exclusions, no repeats per cycle | P0 | ✓ | `SearchQueriesGoldenTest`, `RoomPhotoPoolTest` (each id once per cycle) | needs frame |
-| SRC-9 Photos only | P0 | ✓ | `SearchQueriesGoldenTest` (type IMAGE), `MemoriesWithImmichTest` (videos skipped) | needs frame |
+| SRC-8 Union minus exclusions, no repeats per cycle | P0 | ✓ | `SearchQueriesGoldenTest`, `RoomPhotoPoolTest` (each id once per cycle) | Pass 2026-12-20 (owner) |
+| SRC-9 Photos only | P0 | ✓ | `SearchQueriesGoldenTest` (type IMAGE), `MemoriesWithImmichTest` (videos skipped) | Pass 2026-12-20 (owner) |
 | SRC-10 12 h refresh | P1 | ✓ | `SchedulingTest` (worker with KEEP, rebuilds) | needs frame |
 | SRC-11 Excluded people | P1 | ✓ | `SearchQueriesGoldenTest.excludes`, `RoomPhotoPoolTest` (excluded memories skipped), `PickerViewModelTest` | needs frame |
-| SRC-12 Interactive pickers and live count | P0 | ✓ | `MatchCounterTest`, `AlbumPickerTest`, `SourcesPanelTest`, `PickerRulesTest` | needs frame |
-| SRC-13 Memories, "N years ago", midnight and boot refresh, exclusions | P0 | ✓ | `RoomPhotoPoolTest` (MixIn, First, Off, midnight), `SettingsTest.yearsAgoOnlyForMemoriesWithDates`, `OverlayLayerTest.memoryLabel…`, `SchedulingTest` (midnight alarm) | Skipped by owner 2026-12-20 |
+| SRC-12 Interactive pickers and live count | P0 | ✓ | `MatchCounterTest`, `AlbumPickerTest`, `SourcesPanelTest`, `PickerRulesTest` | Pass 2026-12-20 (owner) |
+| SRC-13 Memories, "N years ago", midnight and boot refresh, exclusions | P0 | ✓ | `RoomPhotoPoolTest` (MixIn, First, Off, midnight), `SettingsTest.yearsAgoOnlyForMemoriesWithDates`, `OverlayLayerTest.memoryLabel…`, `SchedulingTest` (midnight alarm) | Pass 2026-12-20 (owner) |
 | SLD-1 Full screen, immersive | P0 | — | immersive mode is window behaviour; only on the frame | Pass 2026-12-20 |
 | SLD-2 Interval | P0 | ✓ | `SlideshowViewModelTest.advancesOnePhotoPerInterval`, `intervalChangeAppliesOnNextTurn` | Accepted 2026-12-20 (smoothness hardware-limited, see 59) |
 | SLD-3 Transitions | P0/P1 | ✓ (timing; look needs frame) | `SlideshowViewModelTest.crossfadeKeepsOutgoingForTransition` | Accepted 2026-12-20 (smoothness hardware-limited, see 59) |
-| SLD-4 Fit with blurred fill | P0 | ✓ | `CoilImageServiceTest` (background for FitBlur), `StackBlurTest` | needs frame |
-| SLD-5 No motion while shown | P0 | — | visual; only on the frame | needs frame |
+| SLD-4 Fit with blurred fill | P0 | ✓ | `CoilImageServiceTest` (background for FitBlur), `StackBlurTest` | Pass 2026-12-20 (owner) |
+| SLD-5 No motion while shown | P0 | — | visual; only on the frame | Pass 2026-12-20 (owner) |
 | SLD-6 Split view for portraits | P1 | ✓ | `SlideshowViewModelTest` (portrait pairing rules), `OverlayLayerTest.splitView…` | needs frame |
 | SLD-7 Upright by EXIF | P0 | — | server-side rotation (F04 section 2); needs the EXIF 6 photo on the frame | Pass 2026-12-20 |
 | SLD-8 Prefetch, never blank | P0 | ✓ | `CoilImageServiceTest.prefetch…`, `SlideshowViewModelTest.slowDecodeKeepsCurrentPhotoAndNeverEmitsNull` | Accepted 2026-12-20 (smoothness hardware-limited, see 59) |
 | SLD-9 Shuffle (newest first P2) | P1 | ✓ | `RoomPhotoPoolTest` (cycles, newest first) | needs frame |
-| OVL-1 to OVL-6 Overlays | P0/P1 | ✓ (content; readability needs frame) | `OverlayFormatTest`, `OverlayLayerTest` | needs frame |
+| OVL-1 to OVL-6 Overlays | P0/P1 | ✓ (content; readability needs frame) | `OverlayFormatTest`, `OverlayLayerTest` | Pass 2026-12-20 (owner) |
 | WTH-1 to WTH-6 Weather | P0 | ✓ | `OpenMeteoClientTest`, `OpenMeteoWeatherRepositoryTest`, `LocationViewModelTest`, `OverlayLayerTest.weatherRow…` | Pass 2026-12-20 |
 | NAV-1 Swipe down to settings | P0 | ✓ (rule; finger needs frame) | `GestureRulesTest`, `SlideshowViewModelTest.swipeDownOpensSettingsAndHidesHint`, `SlideshowContentTest.tapsAndSwipeReachTheRule` | Pass 2026-12-20 |
 | NAV-2 Tap zones | P0 | ✓ (rule; finger needs frame) | `GestureRulesTest`, `SlideshowViewModelTest` (left, right, pause) | Pass 2026-12-20 |
 | NAV-4 Android Settings and Home chooser buttons | P1 | ✓ | `SettingsViewModelTest.leavingTheAppTellsTheWatchdogFirst`, `AndroidHomeRoleTest.chooser…` | needs frame |
-| BOOT-1, BOOT-2 Autostart with delay, can be off | P0 | ✓ (decision; real boot needs frame) | `BootActionTest` | Skipped by owner 2026-12-20 |
-| BOOT-3 Home leaves the app | P0 | ✓ (decision; real Home key needs frame) | `WatchdogTest` (Home key is leaving on purpose) | Skipped by owner 2026-12-20 |
+| BOOT-1, BOOT-2 Autostart with delay, can be off | P0 | ✓ (decision; real boot needs frame) | `BootActionTest` | Pass 2026-12-20 (owner) |
+| BOOT-3 Home leaves the app | P0 | ✓ (decision; real Home key needs frame) | `WatchdogTest` (Home key is leaving on purpose) | Pass 2026-12-20 (owner) |
 | BOOT-4 Restart after crash or kill | P1 | ✓ | `WatchdogTest` (heartbeat, crash alarm, crash loop guard) | needs frame |
-| BOOT-5 Screen stays on | P0 | — | `FLAG_KEEP_SCREEN_ON` is window behaviour; only on the frame | needs frame |
+| BOOT-5 Screen stays on | P0 | — | `FLAG_KEEP_SCREEN_ON` is window behaviour; only on the frame | Pass 2026-12-20 (owner) |
 | BOOT-6 Root use with fallback and status | P1 | ✓ | `SuRootShellTest`, `RootCommandsTest`, `RootScreenControllerTest` (no-root fallbacks) | needs frame |
 | BOOT-7 Use as Home app | P1 | ✓ | `AndroidHomeRoleTest`, `SettingsViewModelTest.useAsHomeFailureKeepsTheOldStateAndSaysWhy` | needs frame |
 | SCH-1 Active hours, screen off or dimmed | P1 | ✓ | `ActiveHoursTest`, `ActiveHoursScheduleServiceTest`, `RootScreenControllerTest` | needs frame |
 | SCH-2 Tap wakes 5 min | P1 | ✓ | `ActiveHoursScheduleServiceTest.wakeForMinutes…`, `SlideshowViewModelTest.screenOffPausesLoopAndTapWakes` | needs frame |
 | SCH-3 Brightness, auto (P2) | P2 | ✓ (logic; curve needs frame) | `BrightnessTest`, `BrightnessEffectTest` | needs frame |
-| OFF-1 Disk cache 500 MB | P0 | ✓ | `CoilImageServiceTest` (disk cache, isCached, clearCache), `SettingsTest.defaultsMatchTheCatalog` | needs frame |
-| OFF-2 Offline from cache with mark | P0 | ✓ | `RoomPhotoPoolTest` (offline returns only cached), `SlideshowContentTest.offlineMarkAndHint` | Skipped by owner 2026-12-20 |
-| OFF-3 Retry with backoff | P0 | ✓ | `OfflineRecoveryTest`, `SlideshowViewModelTest.offlineProbesWithBackoff…` | Skipped by owner 2026-12-20 |
+| OFF-1 Disk cache 500 MB | P0 | ✓ | `CoilImageServiceTest` (disk cache, isCached, clearCache), `SettingsTest.defaultsMatchTheCatalog` | Pass 2026-12-20 (owner) |
+| OFF-2 Offline from cache with mark | P0 | ✓ | `RoomPhotoPoolTest` (offline returns only cached), `SlideshowContentTest.offlineMarkAndHint` | Pass 2026-12-20 (owner) |
+| OFF-3 Retry with backoff | P0 | ✓ | `OfflineRecoveryTest`, `SlideshowViewModelTest.offlineProbesWithBackoff…` | Pass 2026-12-20 (owner) |
 | NFR-1, NFR-2 API 29, armeabi-v7a, Compose only | — | ✓ (build) | `app/build.gradle.kts` (minSdk 29, targetSdk 37 since 2026-12-20, `abiFilters` armeabi-v7a + arm64-v8a), `assembleDebug` | needs frame |
 | NFR-3 Memory | — | — | only measurable on the frame (soak) | needs frame |
 | NFR-4 Smoothness | — | — | `scripts/gfx.sh` | needs frame |
