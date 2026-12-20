@@ -79,13 +79,63 @@ class OverlayLayerTest {
     }
 
     @Test
-    fun weatherShowsOnTwoLines() {
+    fun weatherShowsOnOneLineInLandscape() {
         show(weather = weather)
         compose.onNodeWithTag(OverlayTags.WEATHER_ICON, useUnmergedTree = true).assertExists()
         val now = compose.onNodeWithTag(OverlayTags.WEATHER_NOW).getBoundsInRoot()
         val detail = compose.onNodeWithTag(OverlayTags.WEATHER_DETAIL).getBoundsInRoot()
-        assertTrue("line 2 under line 1", detail.top >= now.bottom)
+        assertTrue("detail right of now", detail.left >= now.right)
+        assertTrue("same row", detail.top < now.bottom)
         compose.onNodeWithTag(OverlayTags.WEATHER_NOW).assert(hasAnyDescendant(hasText("18°C")))
+    }
+
+    @Test
+    fun weatherBlockIsNotInsideTheClockBlock() {
+        show(weather = weather)
+        compose.onNodeWithTag(OverlayTags.WEATHER_BLOCK).assertExists()
+        compose.onNodeWithTag(OverlayTags.CLOCK_BLOCK).assert(
+            !hasAnyDescendant(androidx.compose.ui.test.hasTestTag(OverlayTags.WEATHER_BLOCK)),
+        )
+        compose.onNodeWithTag(OverlayTags.CLOCK_BLOCK).assert(
+            !hasAnyDescendant(androidx.compose.ui.test.hasTestTag(OverlayTags.WEATHER_ROW)),
+        )
+    }
+
+    @Test
+    fun weatherSitsOnTheOppositeEdgeOfTheClock() {
+        var clockCorner by mutableStateOf(Corner.BottomLeft)
+        compose.setContent {
+            OverlayLayer(Settings.Overlays(clockCorner = clockCorner), Units.Metric, now, weather, single)
+        }
+        for ((corner, weatherAbove) in listOf(
+            Corner.BottomLeft to true,
+            Corner.BottomRight to true,
+            Corner.TopLeft to false,
+            Corner.TopRight to false,
+        )) {
+            clockCorner = corner
+            compose.waitForIdle()
+            val clock = compose.onNodeWithTag(OverlayTags.CLOCK_BLOCK).getBoundsInRoot()
+            val w = compose.onNodeWithTag(OverlayTags.WEATHER_BLOCK).getBoundsInRoot()
+            if (weatherAbove) {
+                assertTrue("$corner weather above", w.top < clock.top)
+            } else {
+                assertTrue("$corner weather below", w.top > clock.top)
+            }
+            if (corner == Corner.BottomLeft || corner == Corner.TopLeft) {
+                assertEquals("$corner left edges", clock.left.value, w.left.value, 0.5f)
+            } else {
+                assertEquals("$corner right edges", clock.right.value, w.right.value, 0.5f)
+            }
+        }
+    }
+
+    @Test
+    fun weatherAloneStillShowsAtTheTopEdge() {
+        show(weather = weather, settings = Settings.Overlays(clock = false))
+        compose.onNodeWithTag(OverlayTags.CLOCK_BLOCK).assertDoesNotExist()
+        val w = compose.onNodeWithTag(OverlayTags.WEATHER_BLOCK).getBoundsInRoot()
+        assertTrue("at the top", w.top.value < 100f)
     }
 
     @Test
@@ -241,6 +291,7 @@ class OverlayLayerTest {
         )
         compose.onAllNodesWithTag(OverlayTags.INFO_BLOCK).assertCountEquals(2)
         compose.onAllNodesWithTag(OverlayTags.CLOCK_BLOCK).assertCountEquals(1)
+        compose.onAllNodesWithTag(OverlayTags.WEATHER_BLOCK).assertCountEquals(1)
         compose.onNodeWithText("Porto, Portugal").assertExists()
         compose.onNodeWithText("A, B, C +2").assertExists()
     }

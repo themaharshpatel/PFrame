@@ -57,8 +57,11 @@ import java.util.Locale
 
 /** Test tags of the overlay parts. */
 object OverlayTags {
-    /** The clock block (time, date, weather). */
+    /** The clock block (time and date). */
     const val CLOCK_BLOCK = "overlays_clock_block"
+
+    /** The weather block, its own block on the edge opposite the clock. */
+    const val WEATHER_BLOCK = "overlays_weather_block"
 
     /** The time text. */
     const val TIME = "overlays_time"
@@ -66,7 +69,7 @@ object OverlayTags {
     /** The date under the clock. */
     const val DATE = "overlays_date"
 
-    /** The weather row (both lines). */
+    /** The weather content (one line or two). */
     const val WEATHER_ROW = "overlays_weather_row"
 
     /** Weather line 1: icon and current temperature. */
@@ -125,7 +128,11 @@ fun slideshowSafeInsets(): WindowInsets = WindowInsets.displayCutout.union(Windo
  * frame) has F06's sizes, Medium and Compact are smaller, and the `textSize` setting picks
  * among them as before. On a Compact portrait window (a phone held upright), and in split
  * view halves on any window smaller than Expanded, blocks on the same edge stack in one
- * column, clock above the info, and the weather takes one line.
+ * column, clock above the info.
+ *
+ * The weather is its own block ([WeatherBlock]) on the same side as the clock but the opposite
+ * edge ([weatherCorner]); it takes one line, or two when the window is portrait and the clock
+ * is on top. In split view there is one weather block, in the half that holds the clock.
  *
  * @param settings overlay switches, corners, style and size.
  * @param units the weather unit setting; weather fetched in another unit is hidden.
@@ -155,14 +162,20 @@ fun OverlayLayer(
     val stackedHalves = compactPortrait || scale != WindowScale.Expanded
     val edges = Edges(safeInsets, scale.marginDp.dp)
     val clock = remember(settings, units, now, weather, locale) {
-        clockContent(settings, units, now, weather, locale)
+        clockContent(settings, now, locale)
     }
+    val shownWeather = remember(settings, units, now, weather) {
+        weather?.takeIf { settings.weather && OverlayFormat.isWeatherShown(it, units, now.toInstant()) }
+    }
+    val weatherTwoLine = window.isPortrait && settings.clockCorner.isTop
     BoxWithConstraints(modifier.fillMaxSize()) {
         when (details) {
             is OverlayDetails.Single -> CornerArea(
                 settings = settings,
                 sizes = sizes,
                 clock = clock,
+                weather = shownWeather,
+                weatherTwoLine = weatherTwoLine,
                 photo = details.photo,
                 infoMaxWidth = when {
                     compactPortrait -> maxWidth
@@ -182,6 +195,8 @@ fun OverlayLayer(
                         settings = settings,
                         sizes = sizes,
                         clock = if (clockLeft) clock else null,
+                        weather = if (clockLeft) shownWeather else null,
+                        weatherTwoLine = weatherTwoLine,
                         photo = details.left,
                         infoMaxWidth = half * 0.45f,
                         split = true,
@@ -193,6 +208,8 @@ fun OverlayLayer(
                         settings = settings,
                         sizes = sizes,
                         clock = if (clockLeft) null else clock,
+                        weather = if (clockLeft) null else shownWeather,
+                        weatherTwoLine = weatherTwoLine,
                         photo = details.right,
                         infoMaxWidth = half * 0.45f,
                         split = true,
@@ -229,23 +246,25 @@ private fun Modifier.edgePadding(spec: PaddingSpec): Modifier =
     windowInsetsPadding(spec.beyondMargin).padding(spec.margin)
 
 /** What the clock block shows; null items are hidden. */
-private data class ClockContent(val time: ClockText?, val date: String?, val weather: WeatherNow?) {
-    val isEmpty: Boolean get() = time == null && date == null && weather == null
+private data class ClockContent(val time: ClockText?, val date: String?) {
+    val isEmpty: Boolean get() = time == null && date == null
 }
 
-private fun clockContent(
-    settings: Settings.Overlays,
-    units: Units,
-    now: ZonedDateTime,
-    weather: WeatherNow?,
-    locale: Locale,
-): ClockContent = ClockContent(
+private fun clockContent(settings: Settings.Overlays, now: ZonedDateTime, locale: Locale): ClockContent = ClockContent(
     time = if (settings.clock) OverlayFormat.time(now, settings.use24h, locale) else null,
     date = if (settings.clock) OverlayFormat.date(now, settings.datePattern, locale) else null,
-    weather = weather?.takeIf {
-        settings.weather && OverlayFormat.isWeatherShown(it, units, now.toInstant())
-    },
 )
+
+/**
+ * Where the weather block goes: the clock's side, the opposite vertical edge. Based on the
+ * clock corner even when the clock itself is off.
+ */
+internal fun weatherCorner(clockCorner: Corner): Corner = when (clockCorner) {
+    Corner.BottomLeft -> Corner.TopLeft
+    Corner.BottomRight -> Corner.TopRight
+    Corner.TopLeft -> Corner.BottomLeft
+    Corner.TopRight -> Corner.BottomRight
+}
 
 private val Corner.isLeft: Boolean get() = this == Corner.TopLeft || this == Corner.BottomLeft
 
@@ -264,9 +283,11 @@ private fun Corner.textAlign(): TextAlign = if (isLeft) TextAlign.Start else Tex
 
 /**
  * One photo's area: the whole screen, or a half in split view. Holds the info block at
- * `infoCorner` and, when given, the clock block at `clockCorner`. When both share a corner
- * the info block stacks above the clock block. With [stacked] (Compact portrait) blocks on
- * the same edge (top or bottom) share one column, clock first, each on its corner's side.
+ * `infoCorner` and, when given, the clock block at `clockCorner` and the weather block at
+ * [weatherCorner] of the clock corner. When info and clock share a corner the info block
+ * stacks above the clock block. Info and weather on the same edge (top or bottom) share one
+ * column, the weather at the screen edge and the info inward, each on its corner's side. With
+ * [stacked] (Compact portrait) the clock and info on the same edge share a column too.
  *
  * @param padding the edge padding inside the area ([Edges]); the backdrop is measured on
  *   the whole area, as before.
@@ -276,6 +297,8 @@ private fun CornerArea(
     settings: Settings.Overlays,
     sizes: OverlayTextSizes,
     clock: ClockContent?,
+    weather: WeatherNow?,
+    weatherTwoLine: Boolean,
     photo: OverlayPhoto,
     infoMaxWidth: Dp,
     split: Boolean,
@@ -302,10 +325,35 @@ private fun CornerArea(
             )
         }
         val clockBlock: @Composable () -> Unit = {
-            if (showClock && clock != null) ClockBlock(clock, settings, sizes, backdrop, oneLineWeather = stacked)
+            if (showClock && clock != null) ClockBlock(clock, settings, sizes, backdrop)
         }
+        val wCorner = weatherCorner(settings.clockCorner)
+        val weatherBlock: @Composable () -> Unit = {
+            if (weather != null) WeatherBlock(weather, wCorner, settings, sizes, backdrop, weatherTwoLine)
+        }
+        // Weather and info on the same edge share one column (each on its corner's side): side
+        // by side the wide info block and the weather line would collide.
+        val weatherWithInfo = weather != null && !lines.isEmpty && wCorner.isTop == settings.infoCorner.isTop
         Box(Modifier.fillMaxSize().edgePadding(padding)) {
             when {
+                weatherWithInfo -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(if (wCorner.isTop) Alignment.TopStart else Alignment.BottomStart),
+                    ) {
+                        val weatherSlot: @Composable () -> Unit = {
+                            Box(Modifier.align(wCorner.horizontal())) { weatherBlock() }
+                        }
+                        val infoSlot: @Composable () -> Unit = {
+                            Box(Modifier.align(settings.infoCorner.horizontal())) { info() }
+                        }
+                        if (wCorner.isTop) weatherSlot() else infoSlot()
+                        Spacer(Modifier.height(StackGap))
+                        if (wCorner.isTop) infoSlot() else weatherSlot()
+                    }
+                    if (showClock) Box(Modifier.align(settings.clockCorner.alignment())) { clockBlock() }
+                }
                 stacked && showClock && settings.clockCorner.isTop == settings.infoCorner.isTop -> Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -316,6 +364,7 @@ private fun CornerArea(
                     Box(Modifier.align(settings.infoCorner.horizontal())) { info() }
                 }
                 !stacked && showClock && settings.clockCorner == settings.infoCorner -> {
+                    // The weather sits on the opposite edge, so it never shares this column.
                     val corner = settings.clockCorner
                     Column(
                         modifier = Modifier.align(corner.alignment()),
@@ -333,21 +382,18 @@ private fun CornerArea(
                     }
                 }
             }
+            if (weather != null && !weatherWithInfo) Box(Modifier.align(wCorner.alignment())) { weatherBlock() }
         }
     }
 }
 
-/**
- * Time, date under it, weather row under the date (OVL-1, OVL-2). With [oneLineWeather]
- * (Compact portrait) the weather takes one line.
- */
+/** Time and date under it (OVL-1). The weather is its own block, [WeatherBlock]. */
 @Composable
 private fun ClockBlock(
     clock: ClockContent,
     settings: Settings.Overlays,
     sizes: OverlayTextSizes,
     backdrop: Backdrop,
-    oneLineWeather: Boolean,
 ) {
     val corner = settings.clockCorner
     OverlayPanel(
@@ -392,12 +438,33 @@ private fun ClockBlock(
                 maxLines = 1,
             )
         }
-        clock.weather?.let {
-            if (oneLineWeather) {
-                WeatherLine(it, sizes, Modifier.testTag(OverlayTags.WEATHER_ROW))
-            } else {
-                WeatherRow(it, sizes, corner.horizontal(), Modifier.testTag(OverlayTags.WEATHER_ROW))
-            }
+    }
+}
+
+/**
+ * The weather in its own panel at [corner] (OVL-2): one line, or two ([twoLine]) in a portrait
+ * window with the clock on top. Text aligns to the corner's side.
+ */
+@Composable
+private fun WeatherBlock(
+    weather: WeatherNow,
+    corner: Corner,
+    settings: Settings.Overlays,
+    sizes: OverlayTextSizes,
+    backdrop: Backdrop,
+    twoLine: Boolean,
+) {
+    OverlayPanel(
+        style = settings.style,
+        backdrop = backdrop,
+        textColor = settings.textColor,
+        horizontalAlignment = corner.horizontal(),
+        modifier = Modifier.testTag(OverlayTags.WEATHER_BLOCK),
+    ) {
+        if (twoLine) {
+            WeatherRow(weather, sizes, corner.horizontal(), Modifier.testTag(OverlayTags.WEATHER_ROW))
+        } else {
+            WeatherLine(weather, sizes, Modifier.testTag(OverlayTags.WEATHER_ROW))
         }
     }
 }
@@ -416,7 +483,7 @@ private fun WeatherRow(
     val kind = OverlayFormat.weatherKind(weather.code, weather.isDay)
     val iconSize = with(LocalDensity.current) { (sizes.weatherNow * 1.1f).sp.toDp() }
     val condition = kind.text?.let { stringResource(it) }
-    Column(modifier.padding(top = 4.dp), horizontalAlignment = horizontalAlignment) {
+    Column(modifier, horizontalAlignment = horizontalAlignment) {
         Row(Modifier.testTag(OverlayTags.WEATHER_NOW), verticalAlignment = Alignment.CenterVertically) {
             ShadowIcon(kind.icon, iconSize, Modifier.testTag(OverlayTags.WEATHER_ICON))
             Spacer(Modifier.width(8.dp))
@@ -449,7 +516,7 @@ private fun WeatherLine(weather: WeatherNow, sizes: OverlayTextSizes, modifier: 
     val kind = OverlayFormat.weatherKind(weather.code, weather.isDay)
     val iconSize = with(LocalDensity.current) { (sizes.weatherNow * 1.1f).sp.toDp() }
     val condition = kind.text?.let { stringResource(it) }
-    Row(modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.testTag(OverlayTags.WEATHER_NOW), verticalAlignment = Alignment.CenterVertically) {
             ShadowIcon(kind.icon, iconSize, Modifier.testTag(OverlayTags.WEATHER_ICON))
             Spacer(Modifier.width(6.dp))

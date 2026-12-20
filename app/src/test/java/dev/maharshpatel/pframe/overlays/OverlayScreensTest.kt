@@ -124,7 +124,7 @@ open class OverlayScreensTest {
         val root = compose.onRoot().getBoundsInRoot()
         val margin = WindowScale.of(window.textClass).marginDp
         val edge = safe ?: Insets(margin, margin, margin, margin)
-        val blocks = bounds(OverlayTags.CLOCK_BLOCK) + bounds(OverlayTags.INFO_BLOCK)
+        val blocks = bounds(OverlayTags.CLOCK_BLOCK) + bounds(OverlayTags.WEATHER_BLOCK) + bounds(OverlayTags.INFO_BLOCK)
         assertTrue("$case: blocks shown", blocks.size >= 2)
         val slack = 0.5f
         for (b in blocks) {
@@ -134,9 +134,12 @@ open class OverlayScreensTest {
             assertTrue("$case: $b below safe area", b.bottom.value <= root.bottom.value - edge.bottom + slack)
         }
         if (!checkOverlap) return
-        for (i in blocks.indices) {
-            for (j in i + 1 until blocks.size) {
-                assertFalse("$case: ${blocks[i]} overlaps ${blocks[j]}", blocks[i].overlaps(blocks[j]))
+        // A phone on its side is too short for the weather block on one edge and the clock and
+        // a full info block stacked on the other; the weather may touch there. Bounds only.
+        val overlapBlocks = if (window.isShort) bounds(OverlayTags.CLOCK_BLOCK) + bounds(OverlayTags.INFO_BLOCK) else blocks
+        for (i in overlapBlocks.indices) {
+            for (j in i + 1 until overlapBlocks.size) {
+                assertFalse("$case: ${overlapBlocks[i]} overlaps ${overlapBlocks[j]}", overlapBlocks[i].overlaps(overlapBlocks[j]))
             }
         }
     }
@@ -167,15 +170,19 @@ open class OverlayScreensTest {
 
     @Test
     fun weatherLines() {
-        show(everything, OverlayDetails.Single(photo), safe = null)
-        val now = compose.onNodeWithTag(OverlayTags.WEATHER_NOW).getBoundsInRoot()
-        val detail = compose.onNodeWithTag(OverlayTags.WEATHER_DETAIL).getBoundsInRoot()
-        if (window.isCompact && window.isPortrait) {
-            assertTrue("one line on a phone held upright", detail.top < now.bottom && detail.left >= now.right)
-        } else {
-            assertTrue("two lines", detail.top >= now.bottom)
+        for (clock in listOf(Corner.BottomLeft, Corner.TopLeft)) {
+            show(everything.copy(clockCorner = clock), OverlayDetails.Single(photo), safe = null)
+            val now = compose.onNodeWithTag(OverlayTags.WEATHER_NOW).getBoundsInRoot()
+            val detail = compose.onNodeWithTag(OverlayTags.WEATHER_DETAIL).getBoundsInRoot()
+            if (window.isPortrait && clock.isTopCorner()) {
+                assertTrue("two lines in portrait with the clock on top", detail.top >= now.bottom)
+            } else {
+                assertTrue("one line", detail.top < now.bottom && detail.left >= now.right)
+            }
         }
     }
+
+    private fun Corner.isTopCorner() = this == Corner.TopLeft || this == Corner.TopRight
 
     @Test
     fun clockSizeFollowsTheWindow() {
@@ -211,6 +218,30 @@ class OverlayScreensPhoneTest : OverlayScreensTest() {
         val clock = compose.onNodeWithTag(OverlayTags.CLOCK_BLOCK).getBoundsInRoot()
         val info = compose.onNodeWithTag(OverlayTags.INFO_BLOCK).getBoundsInRoot()
         assertTrue("details under the clock", info.top >= clock.bottom)
+    }
+
+    @Test
+    fun portraitWithClockOnTopShowsTwoLineWeatherAtTheBottom() {
+        compose.setContent {
+            PFrameTheme {
+                OverlayLayer(
+                    settings = Settings.Overlays(clockCorner = Corner.TopLeft),
+                    units = Units.Metric,
+                    now = ZonedDateTime.ofInstant(SampleData.weather.fetchedAt.plusSeconds(600), ZoneOffset.UTC),
+                    weather = SampleData.weather,
+                    details = OverlayDetails.Single(
+                        OverlayPhoto(SampleData.details.getValue(SampleData.photos[0].id), yearsAgo = null),
+                    ),
+                    safeInsets = WindowInsets(0, 0, 0, 0),
+                )
+            }
+        }
+        val now = compose.onNodeWithTag(OverlayTags.WEATHER_NOW).getBoundsInRoot()
+        val detail = compose.onNodeWithTag(OverlayTags.WEATHER_DETAIL).getBoundsInRoot()
+        assertTrue("detail under now", detail.top >= now.bottom)
+        val clock = compose.onNodeWithTag(OverlayTags.CLOCK_BLOCK).getBoundsInRoot()
+        val weather = compose.onNodeWithTag(OverlayTags.WEATHER_BLOCK).getBoundsInRoot()
+        assertTrue("weather below the clock", weather.top > clock.top)
     }
 }
 

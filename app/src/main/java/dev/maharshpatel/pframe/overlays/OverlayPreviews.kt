@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import dev.maharshpatel.pframe.core.contracts.fakes.SampleData
@@ -73,6 +74,13 @@ class CornerCases : PreviewParameterProvider<OverlayPreviewCase> {
         .asSequence()
 }
 
+/** Weather and clock on opposite edges: clock at the bottom, then on top. */
+class WeatherCases : PreviewParameterProvider<OverlayPreviewCase> {
+    override val values = listOf(Corner.BottomLeft, Corner.TopRight)
+        .flatMap { onBoth(previewSettings.copy(clockCorner = it)) }
+        .asSequence()
+}
+
 /** None, Solid and Blur styles. */
 class StyleCases : PreviewParameterProvider<OverlayPreviewCase> {
     override val values = OverlayStyle.entries
@@ -111,6 +119,17 @@ private fun ColorsPreview(@PreviewParameter(ColorCases::class) case: OverlayPrev
 @AllScreensPreview
 @Composable
 private fun CornersPreview(@PreviewParameter(CornerCases::class) case: OverlayPreviewCase) = OverlayPreview(case)
+
+@AllScreensPreview
+@Composable
+private fun WeatherPreview(@PreviewParameter(WeatherCases::class) case: OverlayPreviewCase) = OverlayPreview(case)
+
+/** A portrait window with the clock on top: two-line weather at the bottom. */
+@Preview(widthDp = 411, heightDp = 891, showBackground = true)
+@Composable
+private fun PortraitClockTopPreview() = OverlayPreview(
+    OverlayPreviewCase(previewSettings.copy(clockCorner = Corner.TopLeft), PreviewPhoto.Black),
+)
 
 @AllScreensPreview
 @Composable
