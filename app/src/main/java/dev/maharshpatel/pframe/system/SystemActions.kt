@@ -63,13 +63,13 @@ object SystemActions {
         Intent(AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    /** Debug builds only: throws, to check restart after crash (F11 section 8). */
+    /** Debug builds only: throws, to check restart after crash (F11 section 10). */
     fun throwTestCrash() {
         if (BuildConfig.DEBUG) throw IllegalStateException("PFrame test crash")
     }
 }
 
-/** Settings status lines (F11 section 6), for F09. */
+/** Settings status lines (F11 section 8), for F09. */
 object SystemStatus {
 
     /** Button text: "Allow display over other apps" (opens [SystemActions.overlaySettingsIntent]). */

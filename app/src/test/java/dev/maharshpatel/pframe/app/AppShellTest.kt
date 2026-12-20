@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
  * The navigation shell: every route shows the screen tagged `screen:<route>` (placeholder or
  * real), Back pops, and Back on the slideshow is ignored. Navigation goes through the
  * [NavHostController], never through on-screen texts, so features can replace placeholders
- * freely (CONTRACT_REQUESTS 2026-12-20 · F07).
+ * freely (F00 sections 4 and 11).
  */
 @RunWith(RobolectricTestRunner::class)
 open class AppShellTest {
@@ -35,7 +35,7 @@ open class AppShellTest {
 
     private fun show(start: String) {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        // Real screens start real services; the photo pool schedules work (CONTRACT_REQUESTS F09).
+        // Real screens start real services; the photo pool schedules work (F00 section 11).
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         val container = AppContainer(app)
         compose.setContent {

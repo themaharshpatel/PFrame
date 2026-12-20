@@ -42,8 +42,8 @@ interface HomeRole {
  * Restart after crash or kill (implemented by F11, BOOT-4). `MainActivity` and the settings
  * screen report to it; F11 decides when to schedule or cancel restarts.
  *
- * Added by F00 beyond the section 6 table: F09 (Exit) and `MainActivity` need a way to reach
- * F11's heartbeat and "exited on purpose" flag (see `docs/DECISIONS.md`).
+ * F09 (Exit) and `MainActivity` use it to reach F11's heartbeat and "exited on purpose" flag
+ * (F00 section 6, F11 section 5).
  */
 interface AppWatchdog {
 

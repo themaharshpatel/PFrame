@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Owned by F00 and frozen (index rule 2). Features ask for changes in docs/CONTRACT_REQUESTS.md. -->
+<!-- Owned by F00 and frozen (index rule 2). Features ask for changes in their PR (index rule 3). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 

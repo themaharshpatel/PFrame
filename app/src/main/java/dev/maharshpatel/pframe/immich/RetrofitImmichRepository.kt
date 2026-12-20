@@ -182,7 +182,7 @@ class RetrofitImmichRepository(
                     SearchPage(
                         items = r.value.assets.items.filter { it.isImage() }.map { it.toPhotoRef(isMemory = false) },
                         nextCursor = r.value.assets.nextCursor?.takeIf { it.isNotEmpty() },
-                        // `assets.total` counts only this page in 3.4.2 (DECISIONS), so it is not reported.
+                        // `assets.total` counts only this page in 3.4.2 (F02 section 3), so it is not reported.
                         total = null,
                     ),
                 )
@@ -381,7 +381,7 @@ class RetrofitImmichRepository(
 
         /**
          * Key permissions PFrame needs (section 2), plus `asset.statistics` for the fast match
-         * count (DECISIONS 2026-12-20). Test connection warns about any not reported.
+         * count (F02 section 2). Test connection warns about any not reported.
          */
         val NEEDED_PERMISSIONS = listOf(
             "user.read", "album.read", "person.read", "asset.read", "asset.view", "memory.read", "asset.statistics",

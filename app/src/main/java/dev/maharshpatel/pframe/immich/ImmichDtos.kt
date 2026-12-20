@@ -88,7 +88,7 @@ internal data class MemoryDto(
 @Serializable
 internal data class SearchResponseDto(@SerialName("assets") val assets: SearchAssetsDto)
 
-/** `SearchAssetResponseDto`. `total` is deprecated and counts only this page (DECISIONS). */
+/** `SearchAssetResponseDto`. `total` is deprecated and counts only this page (F02 section 3). */
 @Serializable
 internal data class SearchAssetsDto(
     @SerialName("items") val items: List<AssetDto> = emptyList(),

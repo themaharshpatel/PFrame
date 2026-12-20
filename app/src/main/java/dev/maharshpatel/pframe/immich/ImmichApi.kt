@@ -51,7 +51,7 @@ internal interface ImmichApi {
     @POST("search/metadata")
     suspend fun searchMetadata(@Body body: MetadataSearchDto): Response<ResponseBody>
 
-    /** `searchAssetStatistics` (match count; DECISIONS 2026-12-20). */
+    /** `searchAssetStatistics` (match count; F02 section 6). */
     @POST("search/statistics")
     suspend fun searchStatistics(@Body body: StatisticsSearchDto): Response<ResponseBody>
 
