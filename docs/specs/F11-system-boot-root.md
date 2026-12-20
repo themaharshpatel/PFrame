@@ -19,7 +19,12 @@ product spec apply to every command here.
 
 ## 2. RootShell
 
-- Implementation `SuRootShell`: runs `su -c <command>` through `ProcessBuilder`, reads stdout
+- Implementation `SuRootShell`: runs `su -c <command>` (Magisk/SuperSU style, tried first)
+  through `ProcessBuilder`. The frame uses the AOSP/toybox `su` (`su [WHO [COMMAND...]]`, where
+  `su -c id` fails with `invalid uid/gid '-c'`), confirmed on the frame 2026-12-20. When the
+  `-c` form exits non-zero with "invalid uid/gid", the shell retries as
+  `su 0 sh -c <command>` (text is one argv element); if that works it is used for every later
+  command with no re-probing. A real denial never falls back. Reads stdout
   and stderr, timeout 5 s (kill the process on timeout), on `Dispatchers.IO`, one at a time.
 - `probe()`: runs `su -c id`; `uid=0` in output gives `Granted`; exit code non-zero or "denied"
   gives `Denied`; `su` not found gives `Missing`; a probe timeout (for example the root
