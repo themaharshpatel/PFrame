@@ -131,11 +131,21 @@ object OverlayFormat {
         },
     )
 
-    /** Text sizes in sp for [size] (F06 section 5). */
+    /**
+     * Second weather line: condition text, a middle dot, then `H 12° L 4°`; the range alone
+     * when the condition has no text.
+     */
+    fun weatherDetail(condition: String?, high: Double, low: Double): String =
+        listOfNotNull(condition?.takeIf { it.isNotBlank() }, highLow(high, low)).joinToString(" · ")
+
+    /**
+     * Text sizes in sp for [size] (F06 section 5, enlarged in the cosmetic pass of
+     * 2026-12-20: time about 35 % bigger, date slightly bigger).
+     */
     fun textSizes(size: TextSize): OverlayTextSizes = when (size) {
-        TextSize.Small -> OverlayTextSizes(time = 48f, date = 20f, info = 16f)
-        TextSize.Medium -> OverlayTextSizes(time = 64f, date = 26f, info = 20f)
-        TextSize.Large -> OverlayTextSizes(time = 84f, date = 32f, info = 24f)
+        TextSize.Small -> OverlayTextSizes(time = 64f, date = 22f, info = 16f)
+        TextSize.Medium -> OverlayTextSizes(time = 88f, date = 28f, info = 20f)
+        TextSize.Large -> OverlayTextSizes(time = 112f, date = 34f, info = 24f)
     }
 
     /**
@@ -215,7 +225,13 @@ data class InfoLines(
 }
 
 /** Overlay text sizes in sp (F06 section 5). */
-data class OverlayTextSizes(val time: Float, val date: Float, val info: Float)
+data class OverlayTextSizes(val time: Float, val date: Float, val info: Float) {
+    /** AM/PM marker, scaled with the time. */
+    val marker: Float get() = time * 0.36f
+
+    /** Weather line 1 (icon and current temperature), about 1.4 x the date. */
+    val weatherNow: Float get() = date * 1.4f
+}
 
 /** A source rectangle in bitmap pixels. */
 data class SourceRect(val left: Int, val top: Int, val width: Int, val height: Int)

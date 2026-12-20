@@ -18,5 +18,6 @@
     </plurals>
 
     <!-- Licence line for the About screen's open-source list (F09 shows it). -->
-    <string name="overlays_icons_license" tools:ignore="UnusedResources">Weather icons: Material Symbols by Google, Apache License 2.0</string>
+    <string name="overlays_icons_license" tools:ignore="UnusedResources">Weather and info icons: Material Symbols by Google, Apache License 2.0</string>
+    <string name="overlays_clock_font_license" tools:ignore="UnusedResources">Clock font: Outfit by the Outfit Project Authors, SIL Open Font License 1.1</string>
 </resources>

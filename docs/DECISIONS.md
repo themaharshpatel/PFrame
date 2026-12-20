@@ -862,3 +862,38 @@ The `dumpsys meminfo` and `gfxinfo` parsing follows Android 10's format but is *
   licence line is listed in About.
 - Photo info lines get small leading icons; weather shows on two lines.
 
+## 2026-12-20 · F06 · Cosmetic pass
+
+Owner-approved changes to F06 sections 4 and 5:
+
+- **Clock font:** Outfit (SIL OFL 1.1), static Bold and SemiBold TTFs from Outfit's own repo
+  (`Outfitio/Outfit-Fonts`, `fonts/ttf`) as `res/font/overlays_clock_bold.ttf` and
+  `overlays_clock_semibold.ttf`. google/fonts ships only the variable `Outfit[wght].ttf`;
+  static files avoid depending on variable-font weight support on API 29. The licence (same
+  text in both repos) is `docs/licenses/Outfit-OFL.txt`; the About line is the string
+  `overlays_clock_font_license`. Time is Bold with `tnum` (Outfit has the feature); the date,
+  AM/PM marker and weather lines are SemiBold. The marker aligns to the time's baseline.
+- **Sizes (sp):** time 64 / 88 / 112, date 22 / 28 / 34, info unchanged (16 / 20 / 24). The
+  marker is 0.36 × time; weather line 1 is 1.4 × date.
+- **Shadow:** three layers in every style: black 75 % blur 12 dp (1.5 dp down), 60 % blur
+  4 dp, 90 % blur 1 dp (tight outline). Icons use the same layers as blurred alpha masks.
+- **Auto colour** (`overlays.textColor == Auto`, pure rules in `OverlayColors`): each panel
+  samples the part of `OverlayPhoto.background` under itself with the Blur panel's crop
+  mapping. Mean colour plus chroma-weighted circular mean hue. The background seen by the
+  text is the sample ÷ 0.75 (None), × 0.55 / 0.75 (Solid) or × 0.7 (Blur, which draws the
+  dimmed bitmap). Whichever of white or black contrasts more decides dark vs bright: dark →
+  HSL pastel (lightness 0.86 → 0.94, saturation 0.25 + 0.35 × chroma, 0 for greys) with a
+  black shadow; bright → deep tone (lightness 0.22 → 0.10), then #141414, with a white shadow
+  at 75 %. The first candidate reaching 4.5:1 wins, else white / pure black (mid-grey photos
+  need pure black). The first value is applied at once; later changes fade over 2 s (the
+  default transition; `OverlayLayer` does not get the slideshow settings). White setting, or
+  no background, keeps white text and a black shadow. The picked ink is exposed as a test-only
+  semantics property.
+- **Info icons:** Material Symbols Outlined `history`, `calendar_today`, `location_on`,
+  `person`, `notes` as `overlays_ic_memory/date/place/people/description` (tint set to white,
+  drawn in the ink colour). 0.9 × text size, centred on the first line, always at the start of
+  the line (right corners too). In split view the "description fits one line" check subtracts
+  the icon's width.
+- **Weather:** two lines: icon (1.1 × line height) and temperature, then
+  `Partly cloudy · H 21° L 12°` (`OverlayFormat.weatherDetail`). Both lines follow the clock
+  corner's alignment.
