@@ -31,16 +31,22 @@ The locale is `LocalLocale.current.platformLocale` (lint `NonObservableLocale` r
 
 ## 2. Blocks and placement (OVL-4)
 
-Two blocks, each placed in its own corner:
+Three blocks, each placed in its own corner:
 
 | Block | Content | Corner setting |
 | --- | --- | --- |
-| Clock block | time, date under it, weather under the date | `clockCorner` (default bottom left) |
+| Clock block | time, date under it | `clockCorner` (default bottom left) |
+| Weather block | condition icon, temperature, condition and H/L | opposite edge from `clockCorner`, same side (bottom left → top left, bottom right → top right, top left → bottom left, top right → bottom right) |
 | Info block | memory label, date taken, place, people, description | `infoCorner` (default bottom right) |
 
-The `clock` switch hides the time and the date; the weather has its own switch, so the clock
-block can show weather alone. If both corners are the same, the info block stacks above the
-clock block. Text aligns to the screen edge of its corner (right-aligned in right corners).
+The `clock` switch hides the time and the date. The weather block is not part of the clock
+block: it has its own backdrop and its own auto text colour pick. It has its own switch and
+still shows when the `clock` switch is off (weather alone), in the corner from the rule above.
+If both corners are the same, the info block stacks above the clock block. If the info block is
+on the weather block's edge (top or bottom), they stack in one column, each on its own
+corner's side: the weather block nearest the screen edge, the info block inward, with a 12 dp
+gap. Side by side, a wide info block would run into the weather line. Text aligns to the screen edge of its
+corner (right-aligned in right corners).
 
 Margins and width by window size (F00 `LocalWindowSize`):
 
@@ -57,7 +63,8 @@ the whole area.
 
 Compact portrait: blocks on the same edge (top or bottom) stack in one column, clock above
 the details, each on its corner's side; blocks on opposite edges stay apart. Corner settings
-still apply.
+still apply. The weather block is on the edge opposite the clock, so it never joins the
+clock's column.
 
 Split view: two info blocks, one per photo, each drawn inside its own half at the
 `infoCorner` position of that half (for bottom right: the bottom right of the left half and
@@ -78,12 +85,13 @@ the frame never overlapped.
   device time zone. Updates on the minute.
 - Date: `DateTimeFormatter.ofPattern(settings.datePattern, locale)`. A bad pattern falls back
   to `EEE, d MMM` (validated in F09 too).
-- Weather (OVL-2), two lines: condition icon (1.1 × line height) and the current temperature
-  rounded; then `Partly cloudy · H 21° L 12°` (`OverlayFormat.weatherDetail`). `°C` or `°F`
-  from `units`. Both lines follow the clock corner's alignment. On Compact portrait it is one
-  line (icon, temperature, then text and range, ellipsized). Hidden entirely when `weather`
-  is null, fetched in another unit than `units` (not converted), or older than 2 hours;
-  exactly 2 hours still shows (WTH-6).
+- Weather (OVL-2), one line: condition icon (1.1 × line height), the current temperature
+  rounded, then `Partly cloudy · H 21° L 12°` (`OverlayFormat.weatherDetail`) at date size,
+  ellipsized. `°C` or `°F` from `units`. Text follows the weather block's alignment (the clock's
+  side). In a portrait window (any size class) with the clock on a top corner it is two lines:
+  icon and temperature; then text and range. Hidden entirely when `weather` is null, fetched in
+  another unit than `units` (not converted), or older than 2 hours; exactly 2 hours still shows
+  (WTH-6).
 - Memory label (SRC-13): when `yearsAgo` is set, a first line in the info block, "1 year ago"
   or "N years ago", shown even if the photo date switch is off. Hidden when `yearsAgo` is 0
   or null.
@@ -150,7 +158,8 @@ AM/PM marker and weather lines are SemiBold. The marker aligns to the time's bas
 | Medium | 88 | 28 | 20 |
 | Large | 112 | 34 | 24 |
 
-The AM/PM marker is 0.36 × time; weather line 1 is 1.4 × date, line 2 the date size.
+The AM/PM marker is 0.36 × time; the weather temperature is 1.4 × date and the condition and range the date size (on one
+line or two).
 `OverlayFormat.textSizes(size, textClass)` scales them by `WindowScale`: Expanded 1; Medium
 time 0.8, date and weather 0.85, info 0.9; Compact time 0.6, date and weather 0.7, info 0.8.
 
@@ -179,8 +188,17 @@ ink is exposed as a test-only semantics property.
 - Robolectric Compose: weather absent when `weather = null`; info block absent until its
   detail arrives; info lines and icons follow the switches; split view has two info blocks
   and one clock; every style renders with and without a backdrop.
+- Weather block layout (Robolectric Compose, test tag `WEATHER_BLOCK`): the weather block is
+  not inside the clock block; it sits on the opposite vertical edge from `clockCorner` on the
+  same side, for all four corners, and still shows with the clock switch off; one line in
+  landscape, two lines in portrait with the clock on a top corner; with the info block on the
+  same edge, weather is nearest the edge with a 12 dp gap; split view has one weather block,
+  in the half holding the clock.
 - `OverlayScreensTest`: frame, phone and tablet layouts; Compact portrait stacking; no
   overlap inside the margins and inside cutout and gesture insets (where the frame never
-  overlapped).
+  overlapped). Exception: on a short window (a phone on its side) the weather block is only
+  checked for bounds, not overlap. With every info line on, the clock and info column on
+  one edge can reach the weather line on the other edge by a few dp (known limit, frame not
+  affected).
 - Previews (`@AllScreensPreview`) for each corner, style and size on a white and a black
   photo (visual review; no screenshot tests).

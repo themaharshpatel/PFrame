@@ -167,9 +167,11 @@ Phone and tablet checks (Android 14+ phone without root, a tablet):
 - [x] **Rotation.** Rotate during the slideshow: the same photo stays, no skip or repeat, the
       image reloads at the new size. Portrait shows portrait photos alone (no split).
       Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (owner, on the phone).
-- [x] **Overlays on a phone.** Portrait and landscape: clock, weather and details do not
+- [ ] **Overlays on a phone.** Portrait and landscape: clock, weather and details do not
       overlap, and stay clear of the camera cutout and gesture bar (Android 15+ edge to edge).
-      Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (owner, on the phone).
+      Weather block placement changed (opposite edge from the clock, same side; one line
+      landscape, two lines portrait with the clock on top): needs frame and phone. The
+      2026-12-20 pass was on the earlier placement (weather under the clock).
 - [x] **Screens on a phone.** Setup, Settings (group list → group page → Back, including the
       predictive back gesture), pickers and location are one column; no choice label is cut
       off. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (owner, on the phone).
