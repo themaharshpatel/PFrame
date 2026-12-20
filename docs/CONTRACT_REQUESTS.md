@@ -54,4 +54,22 @@ Add new entries at the end, one `###` heading each:
   pool only once the Photos group is shown; F05's slideshow cannot avoid the pool.
 - **Who is affected:** F00 (owns the test), F05, F09.
 - **Requesting feature:** F09, branch `feat/F09-settings-ui`.
-- **Status:** open
+- **Status:** accepted (2026-12-20, orchestrator as F00 owner). `AppShellTest` calls
+  `WorkManagerTestInitHelper.initializeTestWorkManager` before building the container, so real
+  screens may read `container.photoPool`. F09's and F08's lazy pool access can stay; it is no
+  longer required.
+
+### 2026-12-20 · F05 · First frame from cache (NFR-5)
+
+- **What:** new `PhotoPool.nextCached(): PhotoRef?` with a default body returning null: like
+  `next()`, but only a photo already in the image cache (first cached among the next unshown
+  photos in pool order; F03 checks at most 200). Does not mark the photo.
+- **Why:** F05 section 8 asks to show a cached photo first after process start (NFR-5: first
+  photo under 10 s with a warm cache). No contract let the slideshow ask for one, so F05 left
+  it out (PR #13).
+- **Who is affected:** F03 (implements it in `RoomPhotoPool`), F05 (calls it for the very first
+  frame, then `next()` as before). Fakes and delegates keep compiling through the default body.
+- **Requesting feature:** F05 (raised in its PR report), resolved by the orchestrator.
+- **Status:** accepted (2026-12-20). Meaning narrowed from "newest cached" to "first cached in
+  pool order": the cache keeps no recency the pool can query, and the goal is time to the first
+  photo, which either meets.

@@ -18,6 +18,15 @@ interface PhotoPool {
     /** Next photo to show, or null if none can be shown now. Does not mark it shown. */
     suspend fun next(): PhotoRef?
 
+    /**
+     * Like [next], but only a photo whose preview is already in the image cache: the first
+     * cached one among the next unshown photos in pool order (implementations may bound the
+     * search, F03 checks at most 200). Null if none is cached. Does not mark the photo; call
+     * [markShown] when it is shown. Used for the first frame after process start so a warm
+     * start shows a photo without waiting for the network (NFR-5).
+     */
+    suspend fun nextCached(): PhotoRef? = null
+
     /** Photo shown before the current one, from the back stack, or null at its start. */
     suspend fun previous(): PhotoRef?
 

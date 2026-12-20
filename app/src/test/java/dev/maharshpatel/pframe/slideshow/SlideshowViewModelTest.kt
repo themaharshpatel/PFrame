@@ -96,6 +96,27 @@ class SlideshowViewModelTest {
     }
 
     @Test
+    fun firstFramePrefersACachedPhotoThenFollowsThePool() = runTest(dispatcher) {
+        val fake = FakePhotoPool(photos)
+        val pool = object : PhotoPool by fake {
+            var cachedCalls = 0
+            override suspend fun nextCached(): PhotoRef? {
+                cachedCalls++
+                return photos[4]
+            }
+        }
+        val vm = viewModel(pool)
+        vm.onStart()
+        runCurrent()
+        assertEquals(listOf("p4"), vm.state.value.ids)
+        assertEquals(listOf("p4"), fake.shown)
+        advance(10_000)
+        assertEquals(1, pool.cachedCalls)
+        assertEquals(listOf("p0"), vm.state.value.ids)
+        vm.onStop()
+    }
+
+    @Test
     fun intervalChangeAppliesOnNextTurn() = runTest(dispatcher) {
         val vm = viewModel(FakePhotoPool(photos))
         vm.onStart()

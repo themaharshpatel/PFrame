@@ -218,8 +218,10 @@ class SlideshowViewModel(
 
     /** Section 3: next ref, decode (404 drops and tries again, max 5), optional split. */
     private suspend fun stepForward(): Turn {
-        repeat(MAX_TRIES) {
-            val ref = pool.next()
+        repeat(MAX_TRIES) { attempt ->
+            // NFR-5: the very first frame prefers a photo that is already cached.
+            val firstFrame = attempt == 0 && inner.value.current == null
+            val ref = (if (firstFrame) pool.nextCached() else null) ?: pool.next()
             if (ref == null) {
                 val empty = pool.state.value is PoolState.Empty
                 inner.update { it.copy(poolEmpty = empty) }

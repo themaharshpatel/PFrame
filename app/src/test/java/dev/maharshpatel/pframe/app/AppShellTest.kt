@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.testing.WorkManagerTestInitHelper
 import dev.maharshpatel.pframe.core.model.PickerMode
 import dev.maharshpatel.pframe.core.model.Settings
 import org.junit.Assert.assertEquals
@@ -30,7 +31,10 @@ class AppShellTest {
     private lateinit var nav: NavHostController
 
     private fun show(start: String) {
-        val container = AppContainer(ApplicationProvider.getApplicationContext<Application>())
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        // Real screens start real services; the photo pool schedules work (CONTRACT_REQUESTS F09).
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        val container = AppContainer(app)
         compose.setContent {
             nav = rememberNavController()
             PFrameNavHost(nav, start, container)
