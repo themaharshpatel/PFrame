@@ -38,8 +38,9 @@ class TestBitmap(override val width: Int, override val height: Int) : ImageBitma
 /**
  * [ImageService] for the slideshow tests: decodes instantly (or after [delays]), portrait-ness
  * from the ref sizes unless [decodedPortrait] says otherwise; ids in [missing] give `NotFound`.
+ * Pass a real [bitmap] factory (`ImageBitmap(w, h)`) when the frame is drawn (Robolectric).
  */
-class TestImages : ImageService {
+class TestImages(private val bitmap: (Int, Int) -> ImageBitmap = ::TestBitmap) : ImageService {
     val missing = mutableSetOf<String>()
     val failures = mutableMapOf<String, Failure>()
     val delays = mutableMapOf<String, Long>()
@@ -55,8 +56,8 @@ class TestImages : ImageService {
         if (ref.id in missing) return Outcome.Err(Failure.NotFound)
         failures[ref.id]?.let { return Outcome.Err(it) }
         val portrait = decodedPortrait[ref.id] ?: ref.isPortraitBySize
-        val sharp = if (portrait) TestBitmap(6, 9) else TestBitmap(9, 6)
-        return Outcome.Ok(LoadedPhoto(ref.id, sharp, TestBitmap(4, 4), portrait))
+        val sharp = if (portrait) bitmap(6, 9) else bitmap(9, 6)
+        return Outcome.Ok(LoadedPhoto(ref.id, sharp, bitmap(4, 4), portrait))
     }
 
     override fun prefetch(refs: List<PhotoRef>) {

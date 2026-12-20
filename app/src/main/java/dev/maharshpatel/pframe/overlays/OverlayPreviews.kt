@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.LinearGradientShader
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import dev.maharshpatel.pframe.core.contracts.fakes.SampleData
@@ -25,7 +24,7 @@ import dev.maharshpatel.pframe.core.model.OverlayTextColor
 import dev.maharshpatel.pframe.core.model.Settings
 import dev.maharshpatel.pframe.core.model.TextSize
 import dev.maharshpatel.pframe.core.model.Units
-import dev.maharshpatel.pframe.core.ui.FRAME_DEVICE
+import dev.maharshpatel.pframe.core.ui.AllScreensPreview
 import dev.maharshpatel.pframe.core.ui.PFrameTheme
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -105,23 +104,23 @@ class ColorCases : PreviewParameterProvider<OverlayPreviewCase> {
     }.asSequence()
 }
 
-@Preview(name = "Colours", device = FRAME_DEVICE)
+@AllScreensPreview
 @Composable
 private fun ColorsPreview(@PreviewParameter(ColorCases::class) case: OverlayPreviewCase) = OverlayPreview(case)
 
-@Preview(name = "Corners", device = FRAME_DEVICE)
+@AllScreensPreview
 @Composable
 private fun CornersPreview(@PreviewParameter(CornerCases::class) case: OverlayPreviewCase) = OverlayPreview(case)
 
-@Preview(name = "Styles", device = FRAME_DEVICE)
+@AllScreensPreview
 @Composable
 private fun StylesPreview(@PreviewParameter(StyleCases::class) case: OverlayPreviewCase) = OverlayPreview(case)
 
-@Preview(name = "Sizes", device = FRAME_DEVICE)
+@AllScreensPreview
 @Composable
 private fun SizesPreview(@PreviewParameter(SizeCases::class) case: OverlayPreviewCase) = OverlayPreview(case)
 
-@Preview(name = "Split", device = FRAME_DEVICE)
+@AllScreensPreview
 @Composable
 private fun SplitPreview(@PreviewParameter(SplitCases::class) case: OverlayPreviewCase) = OverlayPreview(case)
 

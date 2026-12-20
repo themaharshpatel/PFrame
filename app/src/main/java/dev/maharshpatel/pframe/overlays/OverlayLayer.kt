@@ -14,12 +14,21 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,6 +51,7 @@ import dev.maharshpatel.pframe.core.model.Corner
 import dev.maharshpatel.pframe.core.model.Settings
 import dev.maharshpatel.pframe.core.model.Units
 import dev.maharshpatel.pframe.core.model.WeatherNow
+import dev.maharshpatel.pframe.core.ui.LocalWindowSize
 import java.time.ZonedDateTime
 import java.util.Locale
 
@@ -87,9 +97,6 @@ object OverlayTags {
     const val INFO_BLOCK = "overlays_info_block"
 }
 
-/** Margin of every block from its corner (OVL-4). */
-private val CornerMargin = 32.dp
-
 /** Gap between an info block stacked above the clock block. */
 private val StackGap = 12.dp
 
@@ -103,8 +110,22 @@ private const val LINE_ICON_SCALE = 0.9f
 private const val LINE_ICON_GAP = 0.4f
 
 /**
- * All overlays over the photo (OVL-1 to OVL-6, F06). Fills its parent; draw it above the
- * photo layer.
+ * The parts of the window overlays and slideshow marks keep out of (phones and tablets,
+ * 2026-12-20): display cutouts and the system gesture areas. The photo itself stays
+ * full-bleed. On the frame (no cutout, bars hidden) these are 0.
+ */
+@Composable
+fun slideshowSafeInsets(): WindowInsets = WindowInsets.displayCutout.union(WindowInsets.systemGestures)
+
+/**
+ * All overlays over the photo (OVL-1 to OVL-6, F06). Fills its parent, which must fill the
+ * window; draw it above the photo layer.
+ *
+ * Sizes follow the window's text class ([LocalWindowSize], phones and tablets): Expanded (the
+ * frame) has F06's sizes, Medium and Compact are smaller, and the `textSize` setting picks
+ * among them as before. On a Compact portrait window (a phone held upright), and in split
+ * view halves on any window smaller than Expanded, blocks on the same edge stack in one
+ * column, clock above the info, and the weather takes one line.
  *
  * @param settings overlay switches, corners, style and size.
  * @param units the weather unit setting; weather fetched in another unit is hidden.
@@ -112,6 +133,8 @@ private const val LINE_ICON_GAP = 0.4f
  * @param weather current weather from `WeatherRepository.now`; hidden when null or older
  *   than 2 hours (WTH-6).
  * @param details the photo, or two photos in split view, with their details.
+ * @param safeInsets window insets blocks keep out of; each edge gets the larger of the
+ *   block margin and the inset.
  */
 @Composable
 fun OverlayLayer(
@@ -121,9 +144,16 @@ fun OverlayLayer(
     weather: WeatherNow?,
     details: OverlayDetails,
     modifier: Modifier = Modifier,
+    safeInsets: WindowInsets = slideshowSafeInsets(),
 ) {
     val locale = LocalLocale.current.platformLocale
-    val sizes = OverlayFormat.textSizes(settings.textSize)
+    val window = LocalWindowSize.current
+    val scale = WindowScale.of(window.textClass)
+    val sizes = OverlayFormat.textSizes(settings.textSize, window.textClass)
+    val compactPortrait = window.isCompact && window.isPortrait
+    // Split halves of a phone or small tablet are too narrow for two blocks side by side.
+    val stackedHalves = compactPortrait || scale != WindowScale.Expanded
+    val edges = Edges(safeInsets, scale.marginDp.dp)
     val clock = remember(settings, units, now, weather, locale) {
         clockContent(settings, units, now, weather, locale)
     }
@@ -134,9 +164,15 @@ fun OverlayLayer(
                 sizes = sizes,
                 clock = clock,
                 photo = details.photo,
-                infoMaxWidth = maxWidth * 0.6f,
+                infoMaxWidth = when {
+                    compactPortrait -> maxWidth
+                    scale == WindowScale.Expanded -> maxWidth * 0.6f
+                    else -> maxWidth * 0.5f
+                },
                 split = false,
+                stacked = compactPortrait,
                 modifier = Modifier.fillMaxSize(),
+                padding = edges.paddingOf(left = true, right = true),
             )
             is OverlayDetails.Split -> {
                 val half = maxWidth / 2
@@ -149,7 +185,9 @@ fun OverlayLayer(
                         photo = details.left,
                         infoMaxWidth = half * 0.45f,
                         split = true,
+                        stacked = stackedHalves,
                         modifier = Modifier.width(half).fillMaxHeight(),
+                        padding = edges.paddingOf(left = true, right = false),
                     )
                     CornerArea(
                         settings = settings,
@@ -158,13 +196,37 @@ fun OverlayLayer(
                         photo = details.right,
                         infoMaxWidth = half * 0.45f,
                         split = true,
+                        stacked = stackedHalves,
                         modifier = Modifier.width(half).fillMaxHeight(),
+                        padding = edges.paddingOf(left = false, right = true),
                     )
                 }
             }
         }
     }
 }
+
+/** Block margin [margin] from every edge, or the [insets] where they are larger. */
+private class Edges(private val insets: WindowInsets, private val margin: Dp) {
+
+    /**
+     * Padding of an area: top and bottom always touch the window edges; [left] and [right]
+     * say whether its sides do (a split half touches only one).
+     */
+    fun paddingOf(left: Boolean, right: Boolean): PaddingSpec {
+        var sides = WindowInsetsSides.Vertical
+        if (left) sides += WindowInsetsSides.Left
+        if (right) sides += WindowInsetsSides.Right
+        val beyondMargin = insets.only(sides).exclude(WindowInsets(margin, margin, margin, margin))
+        return PaddingSpec(beyondMargin, margin)
+    }
+}
+
+/** Insets beyond the margin, then the margin: the larger of the two on each edge. */
+private class PaddingSpec(val beyondMargin: WindowInsets, val margin: Dp)
+
+private fun Modifier.edgePadding(spec: PaddingSpec): Modifier =
+    windowInsetsPadding(spec.beyondMargin).padding(spec.margin)
 
 /** What the clock block shows; null items are hidden. */
 private data class ClockContent(val time: ClockText?, val date: String?, val weather: WeatherNow?) {
@@ -187,6 +249,8 @@ private fun clockContent(
 
 private val Corner.isLeft: Boolean get() = this == Corner.TopLeft || this == Corner.BottomLeft
 
+private val Corner.isTop: Boolean get() = this == Corner.TopLeft || this == Corner.TopRight
+
 private fun Corner.alignment(): Alignment = when (this) {
     Corner.TopLeft -> Alignment.TopStart
     Corner.TopRight -> Alignment.TopEnd
@@ -201,7 +265,11 @@ private fun Corner.textAlign(): TextAlign = if (isLeft) TextAlign.Start else Tex
 /**
  * One photo's area: the whole screen, or a half in split view. Holds the info block at
  * `infoCorner` and, when given, the clock block at `clockCorner`. When both share a corner
- * the info block stacks above the clock block.
+ * the info block stacks above the clock block. With [stacked] (Compact portrait) blocks on
+ * the same edge (top or bottom) share one column, clock first, each on its corner's side.
+ *
+ * @param padding the edge padding inside the area ([Edges]); the backdrop is measured on
+ *   the whole area, as before.
  */
 @Composable
 private fun CornerArea(
@@ -211,7 +279,9 @@ private fun CornerArea(
     photo: OverlayPhoto,
     infoMaxWidth: Dp,
     split: Boolean,
+    stacked: Boolean,
     modifier: Modifier,
+    padding: PaddingSpec,
 ) {
     val backdrop = remember(photo.background) { Backdrop(photo.background) }
     val locale = LocalLocale.current.platformLocale
@@ -232,34 +302,52 @@ private fun CornerArea(
             )
         }
         val clockBlock: @Composable () -> Unit = {
-            if (showClock && clock != null) ClockBlock(clock, settings, sizes, backdrop)
+            if (showClock && clock != null) ClockBlock(clock, settings, sizes, backdrop, oneLineWeather = stacked)
         }
-        if (showClock && settings.clockCorner == settings.infoCorner) {
-            val corner = settings.clockCorner
-            Column(
-                modifier = Modifier.align(corner.alignment()).padding(CornerMargin),
-                horizontalAlignment = corner.horizontal(),
-            ) {
-                info()
-                if (!lines.isEmpty) Spacer(Modifier.height(StackGap))
-                clockBlock()
-            }
-        } else {
-            Box(Modifier.align(settings.infoCorner.alignment()).padding(CornerMargin)) { info() }
-            if (showClock) {
-                Box(Modifier.align(settings.clockCorner.alignment()).padding(CornerMargin)) { clockBlock() }
+        Box(Modifier.fillMaxSize().edgePadding(padding)) {
+            when {
+                stacked && showClock && settings.clockCorner.isTop == settings.infoCorner.isTop -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(if (settings.clockCorner.isTop) Alignment.TopStart else Alignment.BottomStart),
+                ) {
+                    Box(Modifier.align(settings.clockCorner.horizontal())) { clockBlock() }
+                    if (!lines.isEmpty) Spacer(Modifier.height(StackGap))
+                    Box(Modifier.align(settings.infoCorner.horizontal())) { info() }
+                }
+                !stacked && showClock && settings.clockCorner == settings.infoCorner -> {
+                    val corner = settings.clockCorner
+                    Column(
+                        modifier = Modifier.align(corner.alignment()),
+                        horizontalAlignment = corner.horizontal(),
+                    ) {
+                        info()
+                        if (!lines.isEmpty) Spacer(Modifier.height(StackGap))
+                        clockBlock()
+                    }
+                }
+                else -> {
+                    Box(Modifier.align(settings.infoCorner.alignment())) { info() }
+                    if (showClock) {
+                        Box(Modifier.align(settings.clockCorner.alignment())) { clockBlock() }
+                    }
+                }
             }
         }
     }
 }
 
-/** Time, date under it, weather row under the date (OVL-1, OVL-2). */
+/**
+ * Time, date under it, weather row under the date (OVL-1, OVL-2). With [oneLineWeather]
+ * (Compact portrait) the weather takes one line.
+ */
 @Composable
 private fun ClockBlock(
     clock: ClockContent,
     settings: Settings.Overlays,
     sizes: OverlayTextSizes,
     backdrop: Backdrop,
+    oneLineWeather: Boolean,
 ) {
     val corner = settings.clockCorner
     OverlayPanel(
@@ -305,7 +393,11 @@ private fun ClockBlock(
             )
         }
         clock.weather?.let {
-            WeatherRow(it, sizes, corner.horizontal(), Modifier.testTag(OverlayTags.WEATHER_ROW))
+            if (oneLineWeather) {
+                WeatherLine(it, sizes, Modifier.testTag(OverlayTags.WEATHER_ROW))
+            } else {
+                WeatherRow(it, sizes, corner.horizontal(), Modifier.testTag(OverlayTags.WEATHER_ROW))
+            }
         }
     }
 }
@@ -341,6 +433,40 @@ private fun WeatherRow(
             text = OverlayFormat.weatherDetail(condition, weather.high, weather.low),
             fontSize = sizes.date.sp,
             modifier = Modifier.testTag(OverlayTags.WEATHER_DETAIL),
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = ClockFont,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * Weather on one line for narrow windows (phones held upright): icon, current temperature,
+ * then the short text and today's range at date size, ellipsized if it does not fit.
+ */
+@Composable
+private fun WeatherLine(weather: WeatherNow, sizes: OverlayTextSizes, modifier: Modifier = Modifier) {
+    val kind = OverlayFormat.weatherKind(weather.code, weather.isDay)
+    val iconSize = with(LocalDensity.current) { (sizes.weatherNow * 1.1f).sp.toDp() }
+    val condition = kind.text?.let { stringResource(it) }
+    Row(modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.testTag(OverlayTags.WEATHER_NOW), verticalAlignment = Alignment.CenterVertically) {
+            ShadowIcon(kind.icon, iconSize, Modifier.testTag(OverlayTags.WEATHER_ICON))
+            Spacer(Modifier.width(6.dp))
+            ShadowText(
+                text = OverlayFormat.currentTemp(weather.temp, weather.unit),
+                fontSize = sizes.weatherNow.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = ClockFont,
+                fontFeatureSettings = TABULAR,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        ShadowText(
+            text = OverlayFormat.weatherDetail(condition, weather.high, weather.low),
+            fontSize = sizes.date.sp,
+            modifier = Modifier.weight(1f, fill = false).testTag(OverlayTags.WEATHER_DETAIL),
             fontWeight = FontWeight.SemiBold,
             fontFamily = ClockFont,
             maxLines = 1,

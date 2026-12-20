@@ -1,5 +1,6 @@
 package dev.maharshpatel.pframe.slideshow
 
+import android.os.Build
 import android.view.ViewTreeObserver
 import android.view.Window
 import androidx.activity.compose.LocalActivity
@@ -14,6 +15,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
  * Immersive sticky mode while the slideshow is shown (F05 section 6, SLD-1): no system bars,
  * a swipe from an edge shows them briefly. Re-applied on resume and whenever the window gets
  * focus back; undone when the slideshow leaves composition, so other screens keep their bars.
+ * On Android 15+ leaving keeps the window edge to edge (the bars come back, drawn over it).
  */
 @Composable
 internal fun ImmersiveEffect() {
@@ -29,7 +31,11 @@ internal fun ImmersiveEffect() {
             if (current.isAlive) current.removeOnWindowFocusChangeListener(listener)
             if (observer !== current && observer.isAlive) observer.removeOnWindowFocusChangeListener(listener)
             WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
-            WindowCompat.setDecorFitsSystemWindows(window, true)
+            // Android 15+ runs edge to edge (MainActivity), so other screens handle insets
+            // themselves; older Android (the frame) gets its system bars back as before.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                WindowCompat.setDecorFitsSystemWindows(window, true)
+            }
         }
     }
     LifecycleResumeEffect(window) {
