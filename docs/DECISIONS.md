@@ -582,6 +582,63 @@ Decisions where the spec leaves room or could not be followed literally:
 are showing; the midnight alarm firing with the screen off; `pool-refresh` visible in
 `adb shell dumpsys jobscheduler`.
 
+## 2026-12-20 · F09 · Settings screens and log viewer
+
+F09's spec marks no facts as **assumption**. Choices where the spec leaves room:
+
+- **Draft merge.** Leaving applies `SettingsDraft.merge(current, draft, server)` inside one
+  `update`. Fields that other screens save while settings are open keep their stored value:
+  `weather.place` (F07's location screen saves at once) and `system.useAsHome`,
+  `previousHome`, `setupHintShown` (F11 / setup). The draft is applied in `appScope`, so the
+  write finishes even though navigation happens at once.
+- **Server change** = normalised URL, trimmed API key or headers (blank rows dropped) differ
+  from the stored ones; `photos.example.com/` and `https://photos.example.com` are no change.
+  Before Test connection the draft is validated with F01's `ServerUrl` and `HeaderNames`, a
+  header with a name needs a value ("Value needed"), and the API key must not be empty; a
+  validation failure shows the same Fix / Discard dialog without calling Immich. A server
+  that already passed Test connection in this session is not tested again on leave. A passed
+  test stores the normalised server with `isConfigured = true`.
+- The F08 header editor and Test connection lines are not merged yet (F08 is in the same
+  wave), so F09 has its own in `settings` with the F08 texts (failure texts through F10's
+  public `pickers.failureText`). A failure maps to a step: `ServerTooOld` → version,
+  `InvalidApiKey` → API key, `MissingPermission` → permissions, everything else → reach server.
+- **Immich server version** in About is the version from the last successful Test connection
+  in this session (nothing stores it); before that it says "Run Test connection to see it".
+- **Exit** applies the draft without untested server changes, then `exitOnPurpose()`, then
+  `finishAndRemoveTask()`. Open Android Settings, the overlay permission screen and the Home
+  chooser all call `watchdog.exitOnPurpose()` first.
+- **Use as Home**: the switch shows the stored `useAsHome` (F11 saves it), so a failed
+  `enable` leaves it off and shows the reason plus F11's "Pick PFrame, then Always" hint.
+  `homeRole.isHome()` runs on every resume (records a chooser choice, F11).
+- **Import** (F01 `importFrom`, then confirm): API key and header values missing from the
+  file are kept when the file's server URL equals the stored one; the Home app state is
+  never imported. Everything but the server is applied at once; the imported server goes
+  into the draft, so leaving settings tests it like any server change.
+- **Brightness**: the slider updates the draft while dragging and stores on release; mode
+  changes store at once. While the Schedule group shows Manual, the settings window itself
+  uses that level so the owner sees it (system brightness otherwise; F12's
+  `BrightnessEffect` runs only on the slideshow).
+- An invalid weather API URL (not `https://` with a host) is shown as an error and the
+  stored URL is kept when applying.
+- Sliders: interval uses the spec's 10 steps; transition length 0.5 s steps; boot delay 5 s
+  steps; cache size 100, 250, 500, 1000, 1500, 2000, 3000, 4096 MB; dim level 1 % steps.
+  A stored value between steps shows the nearest step and is only changed when moved.
+- The Photos group collects `PhotoPool.state` only once it is first shown, so opening
+  settings does not create the pool. Reason: `AppShellTest` builds a real `AppContainer` on a
+  plain `Application` without WorkManager, and creating `RoomPhotoPool` there crashes a
+  background coroutine (see `docs/CONTRACT_REQUESTS.md`).
+- Extra rows not in the catalog: Autostart status with the overlay button (F11 section 6),
+  Clear cache as its own row, Dim level, and a debug-only Test crash button.
+- Licences list: AndroidX/Compose/Material 3/Room/DataStore/WorkManager, Kotlin and kotlinx,
+  Coil, OkHttp/Retrofit (Apache 2.0), Open-Meteo data (CC BY 4.0) and F06's
+  `overlays_icons_license`.
+- Log viewer: "Copy path" copies and shows `adb pull <Log.logDirectory>`; Share is a
+  disabled button; a Reload button reads the file again.
+
+**On-device checks — need frame:** two-pane layout and keyboard (`imePadding`) at
+1280×800; storage permission prompt for export/import when root `GrantStorage` is not
+available; Exit with and without PFrame as Home; brightness preview on the Schedule group;
+`ANDROID_ID` shown in About.
 ## 2026-12-20 · F08 · First-run setup
 
 F08's spec marks no facts as **assumption**. Choices where the spec leaves room:

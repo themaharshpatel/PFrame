@@ -40,3 +40,18 @@ Add new entries at the end, one `###` heading each:
   navigates through the `NavHostController` and the back dispatcher, never by on-screen text.
   F07's two workarounds in `LocationScreen` are removed. Feature screens need no test tag of
   their own for the shell test.
+
+### 2026-12-20 · F09 · AppShellTest container cannot create the photo pool
+
+- **What:** in `app/src/test/.../app/AppShellTest.kt` (F00), initialise WorkManager for the
+  test (`WorkManagerTestInitHelper.initializeTestWorkManager(context)` from `work-testing`,
+  or a `Configuration.Provider` test application), or run the test with a container whose
+  services are fakes.
+- **Why:** the test builds a real `AppContainer` on a plain `Application`. Any route screen
+  that reads `container.photoPool` starts `RoomPhotoPool`, whose start job calls
+  `WorkManager.getInstance` and crashes a background coroutine ("WorkManager is not
+  initialized properly"), failing the test at random. F09 works around it by touching the
+  pool only once the Photos group is shown; F05's slideshow cannot avoid the pool.
+- **Who is affected:** F00 (owns the test), F05, F09.
+- **Requesting feature:** F09, branch `feat/F09-settings-ui`.
+- **Status:** open
