@@ -97,6 +97,14 @@ manifest and the build files.
 `main` stays green. Work on a `feat/...` or `chore/...` branch, open a PR with `gh`, and
 squash-merge. Don't tag `v1.0.0` until `docs/ACCEPTANCE.md` passes on the frame.
 
+**CI** (`.github/workflows/ci.yml`) runs the gate on every PR and push to `main`.
+**Release** (`.github/workflows/release.yml`) runs on a pushed `vMAJOR.MINOR.PATCH[-suffix]`
+tag: gate, signed `assembleRelease` with `versionName` from the tag and
+`versionCode = major*10000 + minor*100 + patch`, then attaches `pframe-<version>.apk` to the
+GitHub release (a `-suffix` makes it a prerelease). Signing comes only from the repo secrets
+`PFRAME_KEYSTORE_BASE64`, `PFRAME_KEYSTORE_PASSWORD`, `PFRAME_KEY_ALIAS` and
+`PFRAME_KEY_PASSWORD`; without them the release fails rather than shipping an unsigned APK.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

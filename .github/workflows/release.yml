@@ -1,0 +1,92 @@
+name: Release
+
+# Runs when a version tag such as v1.2.3 is pushed (also when a GitHub release
+# creates a new tag). Builds a signed release APK and attaches it to the release.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Version from tag
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [[ ! "$tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag $tag is not vMAJOR.MINOR.PATCH[-suffix]"; exit 1
+          fi
+          major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
+          if (( minor > 99 || patch > 99 )); then
+            echo "::error::minor and patch must be 0-99 for versionCode"; exit 1
+          fi
+          echo "name=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "code=$(( major * 10000 + minor * 100 + patch ))" >> "$GITHUB_OUTPUT"
+          [[ -n "${BASH_REMATCH[4]}" ]] && echo "prerelease=true" >> "$GITHUB_OUTPUT" || echo "prerelease=false" >> "$GITHUB_OUTPUT"
+
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PFRAME_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::error::Secret PFRAME_KEYSTORE_BASE64 is not set; refusing to publish an unsigned APK"; exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pframe-release.jks"
+
+      - name: Gate (build, unit tests, lint)
+        run: bash ./gradlew assembleDebug testDebugUnitTest lintDebug --stacktrace
+
+      - name: Build signed release APK
+        env:
+          ORG_GRADLE_PROJECT_pframe.keystore.path: ${{ runner.temp }}/pframe-release.jks
+          ORG_GRADLE_PROJECT_pframe.keystore.password: ${{ secrets.PFRAME_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_pframe.key.alias: ${{ secrets.PFRAME_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_pframe.key.password: ${{ secrets.PFRAME_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_pframe.versionName: ${{ steps.version.outputs.name }}
+          ORG_GRADLE_PROJECT_pframe.versionCode: ${{ steps.version.outputs.code }}
+        run: bash ./gradlew assembleRelease --stacktrace
+
+      - name: Check APK is signed
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          [[ -f "$apk" ]] || { echo "::error::Signed APK not found (got: $(ls app/build/outputs/apk/release/))"; exit 1; }
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$apk" | grep -v -i "digest" | head -3
+          cp "$apk" "$RUNNER_TEMP/pframe-${{ steps.version.outputs.name }}.apk"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          APK: ${{ runner.temp }}/pframe-${{ steps.version.outputs.name }}.apk
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            flags=(--generate-notes --verify-tag)
+            [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
+            gh release create "$TAG" "$APK" "${flags[@]}"
+          fi
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/pframe-release.jks"

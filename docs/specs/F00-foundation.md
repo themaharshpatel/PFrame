@@ -403,6 +403,35 @@ text of each). No free-form root strings anywhere.
   `adb install -r` (NFR-13).
 - Lint: `OldTargetApi` and `ExpiredTargetSdkVersion` are on; `ChromeOsAbiSupport` is
   disabled (section 1).
+- Version: `versionCode` and `versionName` come from the optional Gradle project properties
+  `pframe.versionCode` (default 1; a set value that is not a positive integer fails the build)
+  and `pframe.versionName` (default "1.0.0"). Pass them with `-P` or as `ORG_GRADLE_PROJECT_`
+  environment variables.
+
+### CI and release (GitHub Actions)
+
+Workflows live in `.github/workflows/`. Both use JDK 25 (Temurin) and `gradle/actions/setup-gradle`.
+
+- `ci.yml` runs on every pull request, on push to `main` and on manual dispatch. Job "Build and
+  lint" runs `assembleDebug lintDebug` and uploads the lint report and the debug APK. Job
+  "Unit tests" runs `testDebugUnitTest` and uploads the test reports only on failure.
+- `release.yml` runs when a tag matching `vMAJOR.MINOR.PATCH[-suffix]` is pushed. It runs the
+  gate (`assembleDebug testDebugUnitTest lintDebug`), then builds a signed `assembleRelease`
+  with `versionName` = the tag without `v` and `versionCode` = major × 10000 + minor × 100 +
+  patch (minor and patch 0–99). It checks the signature with `apksigner`, then attaches
+  `pframe-<version>.apk` to the GitHub release. The release is created with generated notes
+  if it does not exist; a `-suffix` makes it a prerelease.
+- Signing uses only these repo secrets: `PFRAME_KEYSTORE_BASE64`, `PFRAME_KEYSTORE_PASSWORD`,
+  `PFRAME_KEY_ALIAS`, `PFRAME_KEY_PASSWORD`. They are passed as the
+  `pframe.keystore.path`, `pframe.keystore.password`, `pframe.key.alias` and
+  `pframe.key.password` properties. The keystore is decoded to the runner's temp dir and
+  removed afterwards. If `PFRAME_KEYSTORE_BASE64` is missing the release fails; it never
+  publishes an unsigned APK.
+- A `@GraphicsMode(NATIVE)` test whose first `Bitmap` would be made off the test thread (for
+  example in a Coil fetcher) must first touch native graphics on the test thread in `@Before`.
+  Otherwise, on the Linux runner, Robolectric's native runtime aborts the test JVM during JNI
+  setup (`JniConstants: Class not found: java/nio/ShortBuffer`). See `CoilImageServiceTest`.
+- First CI run: passed on PR #30. First tagged release: **not yet run**.
 
 ## 11. Done when
 

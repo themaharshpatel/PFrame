@@ -65,6 +65,16 @@ class CoilImageServiceTest {
     private val loaders = mutableListOf<ImageLoader>()
     private var server: MockWebServer? = null
 
+    /**
+     * Loads Robolectric's native graphics runtime on the test thread. Otherwise the first
+     * Bitmap is made on a Coil worker thread, and on Linux the runtime's JNI setup aborts the
+     * test JVM there ("JniConstants: Class not found: java/nio/ShortBuffer").
+     */
+    @Before
+    fun loadNativeGraphicsOnTestThread() {
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).recycle()
+    }
+
     @After
     fun tearDown() {
         scope.cancel()
