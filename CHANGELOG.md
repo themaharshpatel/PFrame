@@ -3,6 +3,14 @@
 Release notes for PFrame, newest first. New entries are written by release-please from the
 Conventional Commit PR titles; `versionCode` is major×10000 + minor×100 + patch.
 
+## [1.0.1](https://github.com/themaharshpatel/PFrame/compare/v1.0.0...v1.0.1) (2026-12-20)
+
+
+### Documentation
+
+* rewrite README for non-developers ([#37](https://github.com/themaharshpatel/PFrame/issues/37)) ([1e8c9de](https://github.com/themaharshpatel/PFrame/commit/1e8c9deab41b04444def6fb0e96f29cbae8b6064))
+* tick the 1.0.0 release line in ACCEPTANCE.md ([#35](https://github.com/themaharshpatel/PFrame/issues/35)) ([f807afb](https://github.com/themaharshpatel/PFrame/commit/f807afb627efa56216575fefe6ba4ee0b7ac6d5a))
+
 ## [1.0.0](https://github.com/themaharshpatel/PFrame/compare/v0.1.0...v1.0.0) (2026-12-20)
 
 
