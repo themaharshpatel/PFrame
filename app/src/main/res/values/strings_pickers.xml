@@ -7,6 +7,7 @@
     <string name="pickers_people_row">People (%1$d)</string>
     <string name="pickers_favorites">Favorites</string>
     <string name="pickers_archived">Include archived photos</string>
+    <string name="pickers_skip_hidden_people">Skip photos of people hidden in Immich</string>
     <string name="pickers_memories">Memories</string>
     <string name="pickers_memories_off">Off</string>
     <string name="pickers_memories_mix_in">Mix in</string>

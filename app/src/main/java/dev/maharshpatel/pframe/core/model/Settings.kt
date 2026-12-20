@@ -69,6 +69,8 @@ data class Settings(
      * @property includeArchived also show archived photos (SRC-4).
      * @property excludedAlbumIds never show photos in these albums (SRC-5).
      * @property excludedPersonIds never show photos of these people (SRC-11).
+     * @property skipHiddenPeople skip photos that show a person hidden in Immich. Checked per photo
+     *   at display time from the photo's details, so it does not change the pool query.
      * @property dateFilter optional date filter (SRC-6).
      * @property minRating optional minimum star rating 1..5 (SRC-7), null for off.
      * @property order shuffle or newest first (SLD-9).
@@ -84,6 +86,7 @@ data class Settings(
         val includeArchived: Boolean = false,
         val excludedAlbumIds: Set<String> = emptySet(),
         val excludedPersonIds: Set<String> = emptySet(),
+        val skipHiddenPeople: Boolean = true,
         val dateFilter: DateFilter = DateFilter.None,
         val minRating: Int? = null,
         val order: PhotoOrder = PhotoOrder.Shuffle,

@@ -67,6 +67,7 @@ internal object SettingsKeys {
     val PHOTOS_INCLUDE_ARCHIVED = booleanPreferencesKey("photos.includeArchived")
     val PHOTOS_EXCLUDED_ALBUM_IDS = stringSetPreferencesKey("photos.excludedAlbumIds")
     val PHOTOS_EXCLUDED_PERSON_IDS = stringSetPreferencesKey("photos.excludedPersonIds")
+    val PHOTOS_SKIP_HIDDEN_PEOPLE = booleanPreferencesKey("photos.skipHiddenPeople")
     val PHOTOS_DATE_FILTER = stringPreferencesKey("photos.dateFilter")
     val PHOTOS_MIN_RATING = intPreferencesKey("photos.minRating")
     val PHOTOS_ORDER = stringPreferencesKey("photos.order")
@@ -117,7 +118,8 @@ internal object SettingsKeys {
     val PLAIN: List<Preferences.Key<*>> = listOf(
         SCHEMA_VERSION, SERVER_URL, SERVER_HEADER_NAMES, SERVER_IS_CONFIGURED,
         PHOTOS_USE_ALL, PHOTOS_ALBUM_IDS, PHOTOS_PERSON_IDS, PHOTOS_FAVORITES_ONLY, PHOTOS_MEMORIES,
-        PHOTOS_INCLUDE_ARCHIVED, PHOTOS_EXCLUDED_ALBUM_IDS, PHOTOS_EXCLUDED_PERSON_IDS, PHOTOS_DATE_FILTER,
+        PHOTOS_INCLUDE_ARCHIVED, PHOTOS_EXCLUDED_ALBUM_IDS, PHOTOS_EXCLUDED_PERSON_IDS, PHOTOS_SKIP_HIDDEN_PEOPLE,
+        PHOTOS_DATE_FILTER,
         PHOTOS_MIN_RATING, PHOTOS_ORDER, PHOTOS_REFRESH_HOURS,
         SLIDESHOW_INTERVAL_SEC, SLIDESHOW_TRANSITION, SLIDESHOW_TRANSITION_MS, SLIDESHOW_FIT_MODE,
         SLIDESHOW_BLUR_STRENGTH, SLIDESHOW_SPLIT_PORTRAITS,
@@ -167,6 +169,7 @@ internal object SettingsCodec {
             m[k.PHOTOS_INCLUDE_ARCHIVED] = includeArchived
             m[k.PHOTOS_EXCLUDED_ALBUM_IDS] = excludedAlbumIds
             m[k.PHOTOS_EXCLUDED_PERSON_IDS] = excludedPersonIds
+            m[k.PHOTOS_SKIP_HIDDEN_PEOPLE] = skipHiddenPeople
             m[k.PHOTOS_DATE_FILTER] = json.encodeToString(DateFilter.serializer(), dateFilter)
             minRating?.let { m[k.PHOTOS_MIN_RATING] = it }
             m[k.PHOTOS_ORDER] = order.name
@@ -266,6 +269,7 @@ internal object SettingsCodec {
                 includeArchived = prefs[k.PHOTOS_INCLUDE_ARCHIVED] ?: includeArchived,
                 excludedAlbumIds = prefs[k.PHOTOS_EXCLUDED_ALBUM_IDS] ?: excludedAlbumIds,
                 excludedPersonIds = prefs[k.PHOTOS_EXCLUDED_PERSON_IDS] ?: excludedPersonIds,
+                skipHiddenPeople = prefs[k.PHOTOS_SKIP_HIDDEN_PEOPLE] ?: skipHiddenPeople,
                 dateFilter = prefs[k.PHOTOS_DATE_FILTER]
                     ?.let { readJson(it, DateFilter.serializer(), "photos.dateFilter") } ?: dateFilter,
                 minRating = prefs[k.PHOTOS_MIN_RATING] ?: minRating,

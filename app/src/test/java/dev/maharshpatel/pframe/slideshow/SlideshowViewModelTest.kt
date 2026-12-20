@@ -96,6 +96,32 @@ class SlideshowViewModelTest {
     }
 
     @Test
+    fun skipsPhotosOfHiddenPeopleAndDropsThem() = runTest(dispatcher) {
+        val pool = FakePhotoPool(photos)
+        val immich = RecordingImmich(this).apply { hiddenPersonIds += setOf("p0", "p1") }
+        val vm = viewModel(pool, immich)
+        vm.onStart()
+        runCurrent()
+        assertEquals(listOf("p2"), vm.state.value.ids)
+        assertEquals(listOf("p2"), pool.shown)
+        assertEquals(listOf("p0", "p1"), pool.dropped)
+        vm.onStop()
+    }
+
+    @Test
+    fun showsPhotosOfHiddenPeopleWhenTheSettingIsOff() = runTest(dispatcher) {
+        settings.update { it.copy(photos = it.photos.copy(skipHiddenPeople = false)) }
+        val pool = FakePhotoPool(photos)
+        val immich = RecordingImmich(this).apply { hiddenPersonIds += "p0" }
+        val vm = viewModel(pool, immich)
+        vm.onStart()
+        runCurrent()
+        assertEquals(listOf("p0"), vm.state.value.ids)
+        assertTrue(pool.dropped.isEmpty())
+        vm.onStop()
+    }
+
+    @Test
     fun firstFramePrefersACachedPhotoThenFollowsThePool() = runTest(dispatcher) {
         val fake = FakePhotoPool(photos)
         val pool = object : PhotoPool by fake {

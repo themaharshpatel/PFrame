@@ -353,6 +353,7 @@ class RetrofitImmichRepository(
             description = exif?.description?.takeIf { it.isNotBlank() },
             people = people.orEmpty().map { it.name.trim() }.filter { it.isNotEmpty() },
             orientation = exif?.orientation?.trim()?.toIntOrNull()?.takeIf { it in 1..8 },
+            hasHiddenPerson = people.orEmpty().any { it.isHidden },
         )
     }
 

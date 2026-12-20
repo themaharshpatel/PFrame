@@ -926,3 +926,36 @@ Owner-approved changes to F06 sections 4 and 5:
 - **Weather:** two lines: icon (1.1 × line height) and temperature, then
   `Partly cloudy · H 21° L 12°` (`OverlayFormat.weatherDetail`). Both lines follow the clock
   corner's alignment.
+
+## 2026-12-20 · Skip photos of hidden people
+
+- **Where checked:** at display time in F05 (`SlideshowViewModel.stepForward`), not in the pool
+  query. Immich 3.4.2 search has no hidden-person filter, and a `personIds none` list of every
+  hidden person could be thousands of ids (most hidden faces are unnamed).
+- **How:** before decoding the next photo, `immich.detail(id)` (already used for the overlay,
+  LRU of 30) is read; `hasHiddenPerson` true means `pool.drop(id)` and the next photo is taken.
+  Skips do not use one of the 5 load attempts, but at most 20 per turn, then the next photo is
+  shown anyway. The split-view partner is checked the same way.
+- **Offline or detail error:** the photo is shown (fail open, so a flaky server never blanks
+  the frame).
+- **Dropped means gone until the next rebuild:** the pool rebuild (every 12 h or on settings
+  change) puts the photo back, and it is dropped again when reached. Turning the setting off
+  needs no rebuild for photos not yet dropped.
+- **Not covered:** photos shown going back (`previous`) are not re-checked; memories go through
+  the same `next()` so they are checked too. A photo with both a hidden and a visible person is
+  skipped. Overlay people names still come from `PhotoDetail.people`, which includes hidden
+  people's names (unchanged).
+- **Assumption, unverified on a server:** `GET /assets/{id}` returns hidden people in
+  `people` with `isHidden: true`. Covered by a MockWebServer test only; check on the frame.
+
+## 2026-12-20 · Detail prefetch
+
+- **What:** F05 `DetailPrefetcher` loads `immich.detail` for the next 20 photos after each photo
+  is shown, and loads again when 5 or fewer of the upcoming photos still have their details
+  (it tops up to 20 ahead, so about 15 new requests). Only runs when "skip hidden people" or an
+  info overlay is on. The first failure ends a run, so an offline frame does not queue
+  requests; the next photo tries again.
+- **Why:** the hidden-person check and the info overlay read the details before showing a
+  photo; without prefetch each one waits for a request.
+- **Cache size:** F02's LRU stays at 30. At most 20 ahead plus the current one and the split
+  partner fit.
