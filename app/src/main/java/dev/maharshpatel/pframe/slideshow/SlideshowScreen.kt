@@ -9,17 +9,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -54,9 +58,11 @@ import dev.maharshpatel.pframe.core.model.Settings
 import dev.maharshpatel.pframe.core.model.Transition
 import dev.maharshpatel.pframe.core.model.WeatherNow
 import dev.maharshpatel.pframe.core.model.yearsAgo
+import dev.maharshpatel.pframe.core.ui.LocalWindowSize
 import dev.maharshpatel.pframe.overlays.OverlayDetails
 import dev.maharshpatel.pframe.overlays.OverlayLayer
 import dev.maharshpatel.pframe.overlays.OverlayPhoto
+import dev.maharshpatel.pframe.overlays.slideshowSafeInsets
 import dev.maharshpatel.pframe.schedule.BrightnessEffect
 import dev.maharshpatel.pframe.schedule.InactiveBlackLayer
 import java.time.ZonedDateTime
@@ -81,6 +87,9 @@ object SlideshowTags {
 
 /** Black gap between the two halves of split view (SLD-6). */
 private val SplitGap = 8.dp
+
+/** Distance of the offline mark from the screen edge; insets only push the marks in beyond it. */
+private val StatusEdge = 16.dp
 
 /**
  * Route `slideshow` (F05): the full-screen slideshow with overlays, gestures, immersive mode
@@ -146,19 +155,52 @@ private fun RunningSlideshow(container: AppContainer, navigator: Navigator, sett
             }
         },
     )
-    val state by vm.state.collectAsStateWithLifecycle()
     val now by container.appClock.ticks.collectAsStateWithLifecycle(initialValue = container.appClock.now())
     val weather by container.weatherRepository.now.collectAsStateWithLifecycle()
+    BrightnessEffect(container)
+    val currentNavigator by rememberUpdatedState(navigator)
+    SlideshowRunner(
+        vm = vm,
+        settings = settings,
+        now = now,
+        weather = weather,
+        onOpenSettings = { currentNavigator.toSettings() },
+    ) {
+        InactiveBlackLayer(container.screenController)
+    }
+}
 
+/**
+ * Runs [vm]'s loop while the screen is started and draws it. The ViewModel outlives a
+ * rotation (activity recreation), so the photo on screen stays and the pool is not advanced:
+ * the loop stops with the old activity and resumes with the new one, waiting a full interval.
+ *
+ * @param onOpenSettings called when a gesture asks for settings.
+ * @param topLayer drawn above everything (F12's black layer).
+ */
+@Composable
+internal fun SlideshowRunner(
+    vm: SlideshowViewModel,
+    settings: Settings,
+    now: ZonedDateTime,
+    weather: WeatherNow?,
+    onOpenSettings: () -> Unit,
+    topLayer: @Composable () -> Unit = {},
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val portraitWindow = LocalWindowSize.current.isPortrait
+    // Before the start effect below (effects run in order), so the first turn already knows it.
+    DisposableEffect(vm, portraitWindow) {
+        vm.onWindow(portrait = portraitWindow)
+        onDispose { }
+    }
     LifecycleStartEffect(vm) {
         vm.onStart()
         onStopOrDispose { vm.onStop() }
     }
-    BrightnessEffect(container)
-
-    val currentNavigator by rememberUpdatedState(navigator)
+    val currentOpenSettings by rememberUpdatedState(onOpenSettings)
     val onGesture = remember(vm) {
-        { action: GestureAction -> if (vm.onGesture(action)) currentNavigator.toSettings() }
+        { action: GestureAction -> if (vm.onGesture(action)) currentOpenSettings() }
     }
     SlideshowContent(
         state = state,
@@ -166,9 +208,8 @@ private fun RunningSlideshow(container: AppContainer, navigator: Navigator, sett
         now = now,
         weather = weather,
         onGesture = onGesture,
-    ) {
-        InactiveBlackLayer(container.screenController)
-    }
+        topLayer = topLayer,
+    )
 }
 
 /**
@@ -297,7 +338,9 @@ private fun PhotoView(photo: SlidePhoto, fit: Boolean, background: Boolean, modi
 /** Offline mark, pause icon, messages and the swipe hint (layer 4). */
 @Composable
 private fun StatusLayer(state: SlideshowUiState) {
-    Box(Modifier.fillMaxSize()) {
+    // Keep the marks out of cutouts and gesture areas, beyond their own 16 dp from the edge.
+    val safe = slideshowSafeInsets().exclude(WindowInsets(StatusEdge, StatusEdge, StatusEdge, StatusEdge))
+    Box(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
         if (state.offline) {
             Icon(
                 painter = painterResource(R.drawable.slideshow_cloud_off),
