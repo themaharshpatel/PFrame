@@ -26,6 +26,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.Instant
 import java.util.Base64
 
@@ -166,6 +168,43 @@ class DataStoreSettingsRepository(
                 Log.e(TAG, "settings import failed", e)
                 Outcome.Err(Failure.Unknown(e))
             }
+        }
+    }
+
+    /**
+     * Writes every setting as JSON to [out] (a document picked with the system file picker on
+     * Android 11+); no storage permission is needed. The caller closes [out].
+     */
+    override suspend fun exportTo(out: OutputStream, includeSecrets: Boolean): Outcome<Unit> {
+        firstLoaded()
+        val current = state.value
+        return withContext(dispatchers.io) {
+            try {
+                out.write(SettingsExporter.toJson(current, includeSecrets, appVersion, now()).toByteArray(Charsets.UTF_8))
+                out.flush()
+                Log.i(TAG, "settings exported to a document (secrets included: $includeSecrets)")
+                Outcome.Ok(Unit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "settings export failed", e)
+                Outcome.Err(Failure.Unknown(e))
+            }
+        }
+    }
+
+    /** Reads and validates settings from [input] without applying them. The caller closes [input]. */
+    override suspend fun importFrom(input: InputStream): Outcome<Settings> = withContext(dispatchers.io) {
+        try {
+            val text = input.readBytes().toString(Charsets.UTF_8)
+            SettingsExporter.fromJson(text).also {
+                if (it is Outcome.Err) Log.w(TAG, "settings import refused: ${it.failure}")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "settings import failed", e)
+            Outcome.Err(Failure.Unknown(e))
         }
     }
 

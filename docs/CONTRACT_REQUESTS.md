@@ -116,3 +116,19 @@ Add new entries at the end, one `###` heading each:
   off, exact alarm fallback), F03 (exact alarm fallback).
 - **Requesting feature:** owner, via the orchestrator.
 - **Status:** accepted (2026-12-20).
+
+### 2026-12-20 · F01/F09 (phones and tablets) · Stream export and import
+
+- **What:** two members with default bodies on `SettingsRepository`:
+  `suspend fun exportTo(out: OutputStream, includeSecrets: Boolean = false): Outcome<Unit>` and
+  `suspend fun importFrom(input: InputStream): Outcome<Settings>`. Same JSON, validation and
+  secret rules as the `File` versions, no storage permission check; the caller opens and
+  closes the stream. Defaults return `Err(Unknown)`. Implemented by
+  `DataStoreSettingsRepository` and `FakeSettingsRepository`.
+- **Why:** from Android 11 apps cannot write `/sdcard/PFrame`, and targetSdk 37 has no
+  legacy storage; export and import there use the system file picker, which gives a
+  `content://` document, not a file.
+- **Who is affected:** F01 (implementation), F08 and F09 (callers through
+  `core.store.SettingsDocuments`). No existing caller changes; the frame keeps the file.
+- **Requesting feature:** F01/F09, phones and tablets.
+- **Status:** accepted by orchestrator (pre-authorized), 2026-12-20.

@@ -35,7 +35,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.maharshpatel.pframe.R
-import dev.maharshpatel.pframe.core.ui.FramePreview
+import dev.maharshpatel.pframe.core.ui.AllScreensPreview
+import dev.maharshpatel.pframe.core.ui.LocalWindowSize
 import dev.maharshpatel.pframe.core.ui.PFrameTheme
 
 /** Test tags of the setup screens. */
@@ -60,6 +61,9 @@ object SetupTags {
 
     /** Test connection button. */
     const val TEST = "setup:test"
+
+    /** "Import settings" button. */
+    const val IMPORT = "setup:import"
 
     /** Next button. */
     const val NEXT = "setup:next"
@@ -144,7 +148,7 @@ private fun HeaderRowEditor(
     onDone: () -> Unit,
 ) {
     var showValue by rememberSaveable(row.id) { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val name: @Composable (Modifier) -> Unit = { m ->
         OutlinedTextField(
             value = row.name,
             onValueChange = onNameChange,
@@ -153,8 +157,10 @@ private fun HeaderRowEditor(
             isError = problems.name != null,
             supportingText = problems.name?.let { { Text(it.resolve()) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next, autoCorrectEnabled = false),
-            modifier = Modifier.weight(1f).focusRequester(nameFocus).testTag(SetupTags.headerName(index)),
+            modifier = m.focusRequester(nameFocus).testTag(SetupTags.headerName(index)),
         )
+    }
+    val value: @Composable (Modifier) -> Unit = { m ->
         OutlinedTextField(
             value = row.value,
             onValueChange = onValueChange,
@@ -170,13 +176,28 @@ private fun HeaderRowEditor(
             ),
             keyboardActions = KeyboardActions(onDone = { onDone() }),
             trailingIcon = { ShowToggle(showValue) { showValue = !showValue } },
-            modifier = Modifier.weight(1.4f).testTag(SetupTags.headerValue(index)),
+            modifier = m.testTag(SetupTags.headerValue(index)),
         )
-        IconButton(
-            onClick = onDelete,
-            modifier = Modifier.padding(top = 8.dp).testTag(SetupTags.headerDelete(index)),
-        ) {
+    }
+    val delete: @Composable (Modifier) -> Unit = { m ->
+        IconButton(onClick = onDelete, modifier = m.testTag(SetupTags.headerDelete(index))) {
             Icon(painterResource(R.drawable.setup_delete), contentDescription = stringResource(R.string.setup_headers_delete))
+        }
+    }
+    if (LocalWindowSize.current.isCompact) {
+        // Phones: name and value get the full width, the delete icon sits beside the name.
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                name(Modifier.weight(1f))
+                delete(Modifier.padding(top = 8.dp))
+            }
+            value(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            name(Modifier.weight(1f))
+            value(Modifier.weight(1.4f))
+            delete(Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -196,7 +217,7 @@ internal fun ShowToggle(shown: Boolean, onToggle: () -> Unit) {
 @Composable
 internal fun UiText.resolve(): String = stringResource(id, *args.toTypedArray())
 
-@FramePreview
+@AllScreensPreview
 @Composable
 private fun HeaderEditorPreview() {
     PFrameTheme {

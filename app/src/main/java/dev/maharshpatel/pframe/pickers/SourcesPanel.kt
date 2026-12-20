@@ -14,9 +14,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +39,7 @@ import dev.maharshpatel.pframe.core.contracts.Navigator
 import dev.maharshpatel.pframe.core.model.MemoriesMode
 import dev.maharshpatel.pframe.core.model.PickerMode
 import dev.maharshpatel.pframe.core.model.Settings
-import dev.maharshpatel.pframe.core.ui.FramePreview
+import dev.maharshpatel.pframe.core.ui.AllScreensPreview
 import dev.maharshpatel.pframe.core.ui.PFrameColors
 import dev.maharshpatel.pframe.core.ui.PFrameTheme
 
@@ -198,18 +195,13 @@ fun MemoriesSetting(mode: MemoriesMode, onChange: (MemoriesMode) -> Unit, modifi
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(vertical = 8.dp),
         )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, (value, label) ->
-                SegmentedButton(
-                    selected = mode == value,
-                    onClick = { onChange(value) },
-                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    SegmentLabel(stringResource(label))
-                }
-            }
-        }
+        val title = stringResource(R.string.pickers_memories)
+        SegmentedChoice(
+            options = options.map { (value, label) -> value to stringResource(label) },
+            selected = mode,
+            onSelect = onChange,
+            title = title,
+        )
     }
 }
 
@@ -379,7 +371,7 @@ private fun RowTexts(title: String, hint: String?, modifier: Modifier) {
 private const val DISABLED_ROW_ALPHA = 0.5f
 private const val LOADING_ALPHA = 0.4f
 
-@FramePreview
+@AllScreensPreview
 @Composable
 private fun SourcesPanelPreview() {
     PFrameTheme {

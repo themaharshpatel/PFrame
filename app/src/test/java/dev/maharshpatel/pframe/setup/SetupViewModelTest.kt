@@ -12,6 +12,7 @@ import dev.maharshpatel.pframe.core.model.Place
 import dev.maharshpatel.pframe.core.model.SemVer
 import dev.maharshpatel.pframe.core.model.ServerInfo
 import dev.maharshpatel.pframe.core.model.Settings
+import dev.maharshpatel.pframe.core.store.FakeSettingsDocuments
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,7 +51,7 @@ class SetupViewModelTest {
         handle: SavedStateHandle = SavedStateHandle(),
         importFile: File = File("missing.json"),
     ): SetupViewModel {
-        val vm = SetupViewModel(settings, immich, { pool }, store, handle, CoroutineScope(dispatcher), { importFile })
+        val vm = SetupViewModel(settings, immich, { pool }, store, handle, CoroutineScope(dispatcher), { importFile }, FakeSettingsDocuments(settings))
         runCurrent()
         return vm
     }
@@ -350,13 +351,48 @@ class SetupViewModelTest {
     }
 
     @Test
+    fun importOnAndroid11UsesThePickedDocument() = runTest(dispatcher) {
+        val exported = FakeSettingsRepository(
+            Settings(server = Settings.Server("https://immich.test", emptyList(), "test-key", true)),
+        )
+        val documents = FakeSettingsDocuments(exported, usePicker = true)
+        documents.exportTo("content://documents.test/s.json", includeSecrets = false)
+        val missingFile = File("never-read.json")
+        val vm = SetupViewModel(settings, immich, { pool }, store, SavedStateHandle(), CoroutineScope(dispatcher), { missingFile }, documents)
+        runCurrent()
+
+        vm.importSettings()
+        runCurrent()
+        assertTrue(vm.state.value.pickDocument)
+        vm.onDocumentPickerOpened()
+        assertFalse(vm.state.value.pickDocument)
+        vm.onDocumentPicked(null)
+        runCurrent()
+        assertNull(vm.state.value.pendingImport)
+
+        vm.importSettings()
+        vm.onDocumentPickerOpened()
+        vm.onDocumentPicked("content://documents.test/s.json")
+        runCurrent()
+        assertEquals("https://immich.test", vm.state.value.pendingImport?.server?.url)
+        assertEquals("", vm.state.value.pendingImport?.server?.apiKey)
+
+        vm.dismissImport()
+        vm.importSettings()
+        vm.onDocumentPickerOpened()
+        vm.onDocumentPicked("content://documents.test/missing.json")
+        runCurrent()
+        assertEquals(SetupRules.failureText(Failure.NotFound), vm.state.value.message)
+    }
+
+    @Test
     fun importErrors() = runTest(dispatcher) {
         val missing = File("does-not-exist.json")
         val notFound = object : dev.maharshpatel.pframe.core.contracts.SettingsRepository by settings {
             var failure: Failure = Failure.NotFound
             override suspend fun importFrom(file: File): Outcome<Settings> = Outcome.Err(failure)
         }
-        val vm = SetupViewModel(notFound, immich, { pool }, store, SavedStateHandle(), CoroutineScope(dispatcher), { missing })
+        val vm = SetupViewModel(notFound, immich, { pool }, store, SavedStateHandle(), CoroutineScope(dispatcher), { missing }, FakeSettingsDocuments(notFound))
         runCurrent()
         vm.importSettings()
         runCurrent()

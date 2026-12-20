@@ -16,14 +16,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
@@ -40,14 +38,13 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.maharshpatel.pframe.core.ui.FramePreview
+import dev.maharshpatel.pframe.core.ui.AllScreensPreview
 import dev.maharshpatel.pframe.core.ui.PFrameTheme
-import dev.maharshpatel.pframe.pickers.SegmentLabel
+import dev.maharshpatel.pframe.pickers.SegmentedChoice
 
 /** Minimum row height; every tap target is at least 48 dp. */
 private val ROW_MIN_HEIGHT = 64.dp
@@ -124,7 +121,8 @@ internal fun SwitchRow(
 
 /**
  * Segmented single choice of [options] (value to label). Takes the full width with
- * equal-width segments, so every label stays on one line (cosmetic pass 2026-12-20).
+ * equal-width segments, so every label stays on one line (cosmetic pass 2026-12-20); when the
+ * labels don't fit (phones) it is a dropdown instead (F10's [SegmentedChoice]).
  */
 @Composable
 internal fun <T> Segmented(
@@ -133,18 +131,9 @@ internal fun <T> Segmented(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    title: String? = null,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
-        options.forEachIndexed { i, (value, label) ->
-            SegmentedButton(
-                selected = value == selected,
-                onClick = { onSelect(value) },
-                enabled = enabled,
-                shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                modifier = Modifier.heightIn(min = 48.dp).semantics { role = Role.RadioButton },
-            ) { SegmentLabel(label) }
-        }
-    }
+    SegmentedChoice(options, selected, onSelect, modifier, enabled, title, segmentRole = Role.RadioButton)
 }
 
 /** A row with a segmented choice under the title. */
@@ -159,7 +148,7 @@ internal fun <T> ChoiceRow(
     enabled: Boolean = true,
 ) {
     SettingRow(id = id, title = title, hint = hint, enabled = enabled, below = {
-        Segmented(options, selected, onSelect, enabled = enabled)
+        Segmented(options, selected, onSelect, enabled = enabled, title = title)
     })
 }
 
@@ -279,11 +268,11 @@ internal fun ButtonBar(content: @Composable RowScope.() -> Unit) {
 @Composable
 internal fun Gap(size: Int = 8) = Spacer(Modifier.size(size.dp))
 
-@FramePreview
+@AllScreensPreview
 @Composable
 private fun SettingsControlsPreview() {
     PFrameTheme {
-        Column(Modifier.background(MaterialTheme.colorScheme.background).padding(horizontal = 32.dp).width(794.dp)) {
+        Column(Modifier.background(MaterialTheme.colorScheme.background).padding(horizontal = 32.dp).widthIn(max = 794.dp)) {
             ChoiceRow("fit_mode", "Fit mode", listOf(1 to "Fit + blur", 2 to "Fill + crop"), selected = 1, onSelect = {})
             ChoiceRow(
                 "text_color",

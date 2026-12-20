@@ -14,6 +14,7 @@ import dev.maharshpatel.pframe.core.model.Outcome
 import dev.maharshpatel.pframe.core.model.Place
 import dev.maharshpatel.pframe.core.model.ServerInfo
 import dev.maharshpatel.pframe.core.model.Settings
+import dev.maharshpatel.pframe.core.store.SettingsDocuments
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -66,6 +67,8 @@ sealed interface TestState {
  * @property message one-line message under the import button (import result or error).
  * @property askStoragePermission the UI should ask for storage permission, then call
  *   [SetupViewModel.onStoragePermissionResult].
+ * @property pickDocument the UI should open the system "open document" picker (Android 11+),
+ *   call [SetupViewModel.onDocumentPickerOpened], then [SetupViewModel.onDocumentPicked].
  * @property placeName name of the saved weather place, if any.
  * @property finishing finish is saving.
  * @property done setup finished or was cancelled; the screen opens the slideshow.
@@ -82,6 +85,7 @@ data class SetupUiState(
     val pendingImport: Settings? = null,
     val message: UiText? = null,
     val askStoragePermission: Boolean = false,
+    val pickDocument: Boolean = false,
     val placeName: String? = null,
     val finishing: Boolean = false,
     val done: Boolean = false,
@@ -125,7 +129,8 @@ data class SetupUiState(
  * @param draftStore resume draft on disk.
  * @param handle saved state of this ViewModel.
  * @param appScope app-lifetime scope; the pool build outlives this screen.
- * @param importFile the settings file "Import settings" reads.
+ * @param importFile the settings file "Import settings" reads (Android 10).
+ * @param documents import through the system file picker on Android 11+.
  */
 class SetupViewModel(
     private val settingsRepository: SettingsRepository,
@@ -135,6 +140,7 @@ class SetupViewModel(
     private val handle: SavedStateHandle,
     private val appScope: CoroutineScope,
     private val importFile: () -> File,
+    private val documents: SettingsDocuments,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(SetupUiState())
@@ -146,6 +152,7 @@ class SetupViewModel(
     private var testJob: Job? = null
     private var draftWriter: Job? = null
     private var permissionAsked = false
+    private var awaitingDocument = false
 
     init {
         viewModelScope.launch { load() }
@@ -313,8 +320,15 @@ class SetupViewModel(
 
     // ---- Import ----
 
-    /** "Import settings": reads the settings file and asks for confirmation. */
+    /**
+     * "Import settings": reads the settings file (Android 10) or asks the screen for the system
+     * file picker (Android 11+), then asks for confirmation.
+     */
     fun importSettings() {
+        if (documents.usePicker) {
+            mutableState.update { it.copy(pickDocument = true, message = null) }
+            return
+        }
         viewModelScope.launch {
             val file = importFile()
             when (val r = settingsRepository.importFrom(file)) {
@@ -324,15 +338,34 @@ class SetupViewModel(
                     if (f is Failure.MissingPermission && f.endpoint == STORAGE && !permissionAsked) {
                         mutableState.update { it.copy(askStoragePermission = true, message = null) }
                     } else {
-                        mutableState.update { it.copy(message = importError(f, file)) }
+                        mutableState.update { it.copy(message = importError(f, file.path)) }
                     }
                 }
             }
         }
     }
 
-    private fun importError(f: Failure, file: File): UiText = when {
-        f is Failure.NotFound -> UiText(R.string.setup_import_not_found, listOf(file.path))
+    /** The screen opened the picker asked for by [SetupUiState.pickDocument]. */
+    fun onDocumentPickerOpened() {
+        awaitingDocument = true
+        mutableState.update { it.copy(pickDocument = false) }
+    }
+
+    /** The picker's result: the document [uri], or null when the owner cancelled. */
+    fun onDocumentPicked(uri: String?) {
+        if (!awaitingDocument) return
+        awaitingDocument = false
+        if (uri == null) return
+        viewModelScope.launch {
+            when (val r = documents.importFrom(uri)) {
+                is Outcome.Ok -> mutableState.update { it.copy(pendingImport = r.value, message = null) }
+                is Outcome.Err -> mutableState.update { it.copy(message = importError(r.failure, null)) }
+            }
+        }
+    }
+
+    private fun importError(f: Failure, path: String?): UiText = when {
+        f is Failure.NotFound && path != null -> UiText(R.string.setup_import_not_found, listOf(path))
         f is Failure.MissingPermission && f.endpoint == STORAGE -> UiText(R.string.setup_import_no_permission)
         f is Failure.BadResponse -> UiText(R.string.setup_import_bad_file, listOf(f.detail))
         else -> SetupRules.failureText(f)

@@ -4,11 +4,13 @@ import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -29,6 +31,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
@@ -42,6 +45,9 @@ import dev.maharshpatel.pframe.app.AppContainer
 import dev.maharshpatel.pframe.core.contracts.DispatcherProvider
 import dev.maharshpatel.pframe.core.contracts.Navigator
 import dev.maharshpatel.pframe.core.log.Log
+import dev.maharshpatel.pframe.core.ui.AllScreensPreview
+import dev.maharshpatel.pframe.core.ui.LocalWindowSize
+import dev.maharshpatel.pframe.core.ui.PFrameTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -119,11 +125,23 @@ internal fun LogViewerContent(lines: List<String>?, pullCommand: String, onBack:
         val size = lines?.size ?: 0
         if (size > 0) listState.scrollToItem(size - 1)
     }
+    val compact = LocalWindowSize.current.isCompact
+    val buttons: @Composable () -> Unit = {
+        OutlinedButton(onClick = onReload) { Text(stringResource(R.string.settings_log_reload)) }
+        OutlinedButton(onClick = {
+            showPath = true
+            runCatching {
+                clipboard.nativeClipboard.setPrimaryClip(android.content.ClipData.newPlainText("adb", pullCommand))
+            }
+        }) { Text(stringResource(R.string.settings_log_copy_path)) }
+        OutlinedButton(onClick = {}, enabled = false) { Text(stringResource(R.string.settings_log_share)) }
+    }
     Column(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 32.dp, vertical = 8.dp),
+            .safeDrawingPadding()
+            .padding(horizontal = if (compact) 16.dp else 32.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 56.dp)) {
@@ -133,16 +151,15 @@ internal fun LogViewerContent(lines: List<String>?, pullCommand: String, onBack:
                 stringResource(R.string.settings_log_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedButton(onClick = onReload) { Text(stringResource(R.string.settings_log_reload)) }
-            OutlinedButton(onClick = {
-                showPath = true
-                runCatching {
-                    clipboard.nativeClipboard.setPrimaryClip(android.content.ClipData.newPlainText("adb", pullCommand))
-                }
-            }) { Text(stringResource(R.string.settings_log_copy_path)) }
-            OutlinedButton(onClick = {}, enabled = false) { Text(stringResource(R.string.settings_log_share)) }
+            if (!compact) buttons()
+        }
+        if (compact) {
+            // Phones: the buttons go on their own line, wrapping if needed.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
         }
         if (showPath) {
             SelectionContainer {
@@ -172,5 +189,18 @@ internal fun LogViewerContent(lines: List<String>?, pullCommand: String, onBack:
                 }
             }
         }
+    }
+}
+
+@AllScreensPreview
+@Composable
+private fun LogViewerPreview() {
+    PFrameTheme {
+        LogViewerContent(
+            lines = listOf("2026-12-20 09:00:00 I Settings: Settings applied", "2026-12-20 09:00:05 I Pool: 1234 photos"),
+            pullCommand = LogViewerViewModel.pullCommand(null),
+            onBack = {},
+            onReload = {},
+        )
     }
 }
