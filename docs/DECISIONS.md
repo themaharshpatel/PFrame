@@ -836,6 +836,12 @@ the whole container must grant it (the new test does). No app change.
 - **Lint `UseKtx`** in `images/BlurTransformation.kt`: `createBitmap(width, height)` from
   core-ktx.
 
+**Flaky tests fixed.** `weather.DataStoreLastWeatherStoreTest` and
+`setup.DataStoreSetupDraftStoreTest` open a second DataStore on the same file right after
+cancelling the first one's scope. Cancel does not wait, so under load the second store saw
+the first still active and `read()` swallowed the error as null (seen once in a full run).
+Both tests now `cancelAndJoin()` the scope. Test code only.
+
 **Release.** `versionName` 1.0.0, `versionCode` stays 1 (no earlier release was published).
 `CHANGELOG.md` added. No release keystore is configured on this PC
 (`~/.gradle/gradle.properties` does not exist), so `assembleRelease` builds only an unsigned
