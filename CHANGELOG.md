@@ -3,6 +3,13 @@
 Release notes for PFrame, newest first. New entries are written by release-please from the
 Conventional Commit PR titles; `versionCode` is major×10000 + minor×100 + patch.
 
+## [1.1.0](https://github.com/themaharshpatel/PFrame/compare/v1.0.0...v1.1.0) (2026-12-20)
+
+
+### Features
+
+* **F06:** show weather as its own line opposite the clock ([#39](https://github.com/themaharshpatel/PFrame/issues/39)) ([828692c](https://github.com/themaharshpatel/PFrame/commit/828692c516f5abfe6764c9f6c8c0fbdaa9dd8786))
+
 ## [1.0.0](https://github.com/themaharshpatel/PFrame/compare/v0.1.0...v1.0.0) (2026-12-20)
 
 
