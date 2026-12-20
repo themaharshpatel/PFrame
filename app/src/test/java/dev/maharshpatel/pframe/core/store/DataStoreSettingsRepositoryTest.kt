@@ -10,6 +10,7 @@ import dev.maharshpatel.pframe.core.model.Brightness
 import dev.maharshpatel.pframe.core.model.Corner
 import dev.maharshpatel.pframe.core.model.DateFilter
 import dev.maharshpatel.pframe.core.model.FitMode
+import dev.maharshpatel.pframe.core.model.FrameMode
 import dev.maharshpatel.pframe.core.model.HeaderPair
 import dev.maharshpatel.pframe.core.model.InactiveMode
 import dev.maharshpatel.pframe.core.model.MemoriesMode
@@ -92,6 +93,7 @@ class DataStoreSettingsRepositoryTest {
         system = Settings.System(
             startOnBoot = false, bootDelaySec = 30, restartAfterCrash = false, useAsHome = true,
             previousHome = "com.example.launcher/.Home", cacheMb = 1000, setupHintShown = true,
+            frameMode = FrameMode.Off,
         ),
     )
 

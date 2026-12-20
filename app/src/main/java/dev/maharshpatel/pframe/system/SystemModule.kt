@@ -3,6 +3,7 @@ package dev.maharshpatel.pframe.system
 import android.app.Application
 import android.content.Context
 import dev.maharshpatel.pframe.core.contracts.AppWatchdog
+import dev.maharshpatel.pframe.core.contracts.DeviceMode
 import dev.maharshpatel.pframe.core.contracts.DispatcherProvider
 import dev.maharshpatel.pframe.core.contracts.HomeRole
 import dev.maharshpatel.pframe.core.contracts.RootShell
@@ -48,6 +49,28 @@ object SystemModule {
         settingsRepository = settingsRepository,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         beforeLeavingApp = { watchdogRef?.exitOnPurpose() },
+    )
+
+    /**
+     * Creates the [DeviceMode]: frame mode and the exact alarm permission (phones and tablets,
+     * 2026-12-20).
+     *
+     * @param context application context (alarm manager, preferences).
+     * @param appScope app-lifetime scope.
+     * @param settingsRepository `system.frameMode`.
+     * @param rootShell root status.
+     */
+    fun createDeviceMode(
+        context: Context,
+        appScope: CoroutineScope,
+        settingsRepository: SettingsRepository,
+        rootShell: RootShell,
+    ): DeviceMode = AndroidDeviceMode(
+        scope = appScope,
+        settings = settingsRepository.settings,
+        rootStatus = rootShell.status,
+        lastRoot = SharedPrefsLastRootStore(context),
+        canScheduleExact = { AndroidDeviceMode.canScheduleExactAlarms(context) },
     )
 
     /**

@@ -22,7 +22,7 @@ fun signingProp(name: String): String? =
 android {
     namespace = "dev.maharshpatel.pframe"
     // 37.1 is the lowest that the pinned AndroidX, Compose and OkHttp releases accept, and is
-    // installed locally (docs/DECISIONS.md). targetSdk stays 29.
+    // installed locally (docs/DECISIONS.md).
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -32,14 +32,15 @@ android {
     defaultConfig {
         applicationId = "dev.maharshpatel.pframe"
         minSdk = 29
-        // Android 10 frame, sideloaded, keeps legacy external storage for settings export.
-        targetSdk = 29
+        // Phones and tablets (2026-12-20). The frame (Android 10) behaves as with 29: what a
+        // target changes only applies on the Android versions that know about it.
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
 
         ndk {
-            // The frame has a 32-bit userspace only (NFR-2).
-            abiFilters += "armeabi-v7a"
+            // The frame has a 32-bit userspace only (NFR-2); phones and tablets are 64-bit.
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 
@@ -89,14 +90,11 @@ android {
 
     lint {
         disable += setOf(
-            // targetSdk 29 is intentional (F00 section 1): the frame runs Android 10.
-            "OldTargetApi",
-            "ExpiredTargetSdkVersion",
             // Versions are pinned on purpose in the version catalog.
             "GradleDependency",
             "AndroidGradlePluginVersion",
             "NewerVersionAvailable",
-            // armeabi-v7a only, on purpose (NFR-2).
+            // ARM only: the frame (armeabi-v7a), phones and tablets (arm64-v8a); no ChromeOS.
             "ChromeOsAbiSupport",
         )
         abortOnError = true

@@ -1,9 +1,12 @@
 package dev.maharshpatel.pframe.app
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,15 +18,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import dev.maharshpatel.pframe.core.log.Log
 import dev.maharshpatel.pframe.core.ui.PFrameTheme
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 
 /**
- * The only activity (F00 section 4): single task, landscape, hosts [PFrameNavHost].
+ * The only activity (F00 section 4): single task, hosts [PFrameNavHost].
+ *
+ * - Locked to landscape only in frame mode ([dev.maharshpatel.pframe.core.contracts.DeviceMode]);
+ *   on phones and tablets it follows the device's rotation.
+ * - Edge to edge on Android 15+, where the platform enforces it at targetSdk 35+; older
+ *   Android (the frame) keeps the system bars as before.
  *
  * - Shows black until settings are read once, then starts at `slideshow` if a server is
  *   configured, else at `setup`.
@@ -38,7 +50,15 @@ class MainActivity : ComponentActivity() {
 
     /** Sets the Compose content. */
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val deviceMode = container.deviceMode
+        applyOrientation(deviceMode.frameModeActive.value)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                deviceMode.frameModeActive.collect(::applyOrientation)
+            }
+        }
         setContent {
             PFrameTheme {
                 PFrameRoot(container, homePresses)
@@ -58,10 +78,21 @@ class MainActivity : ComponentActivity() {
         container.watchdog.setInForeground(true)
     }
 
+    /** Reads the exact alarm permission again (the owner may have just allowed it). */
+    override fun onResume() {
+        super.onResume()
+        container.deviceMode.refresh()
+    }
+
     /** Reports visibility to the watchdog. */
     override fun onStop() {
         container.watchdog.setInForeground(false)
         super.onStop()
+    }
+
+    private fun applyOrientation(frameMode: Boolean) {
+        val wanted = orientationFor(frameMode)
+        if (requestedOrientation != wanted) requestedOrientation = wanted
     }
 
     /** The owner pressed Home (or otherwise left on purpose). */
@@ -98,3 +129,7 @@ private fun goToSlideshow(navController: NavHostController) {
         launchSingleTop = true
     }
 }
+
+/** Landscape in frame mode, otherwise the device's rotation. */
+internal fun orientationFor(frameMode: Boolean): Int =
+    if (frameMode) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED

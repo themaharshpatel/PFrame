@@ -56,3 +56,23 @@ interface AppWatchdog {
     /** The owner chose Exit in settings: cancel restarts until the next start. */
     fun exitOnPurpose()
 }
+
+/**
+ * What kind of device PFrame runs on (implemented by F11 in `system`; added by F00 for
+ * phones and tablets, 2026-12-20). Kiosk features (F11 boot start, watchdog, crash restart,
+ * Home app; F12 root screen off; the landscape lock) run only when [frameModeActive].
+ */
+interface DeviceMode {
+
+    /**
+     * True when `system.frameMode` is `On`, or `Auto` with root granted. While root has not
+     * been probed yet, `Auto` uses the last probe result saved on the device.
+     */
+    val frameModeActive: StateFlow<Boolean>
+
+    /** False only on Android 12+ when exact alarms are not allowed for PFrame. */
+    val exactAlarmsAllowed: StateFlow<Boolean>
+
+    /** Reads [exactAlarmsAllowed] again (call on resume, and when the permission changes). */
+    fun refresh()
+}

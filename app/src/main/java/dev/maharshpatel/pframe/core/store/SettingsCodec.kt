@@ -113,6 +113,7 @@ internal object SettingsKeys {
     val SYSTEM_PREVIOUS_HOME = stringPreferencesKey("system.previousHome")
     val SYSTEM_CACHE_MB = intPreferencesKey("system.cacheMb")
     val SYSTEM_SETUP_HINT_SHOWN = booleanPreferencesKey("system.setupHintShown")
+    val SYSTEM_FRAME_MODE = stringPreferencesKey("system.frameMode")
 
     /** Every non-secret key the codec writes; keys absent from an encoding are removed. */
     val PLAIN: List<Preferences.Key<*>> = listOf(
@@ -130,7 +131,7 @@ internal object SettingsKeys {
         SCHEDULE_ENABLED, SCHEDULE_DAYS, SCHEDULE_INACTIVE_MODE, SCHEDULE_DIM_LEVEL,
         DISPLAY_BRIGHTNESS,
         SYSTEM_START_ON_BOOT, SYSTEM_BOOT_DELAY_SEC, SYSTEM_RESTART_AFTER_CRASH, SYSTEM_USE_AS_HOME,
-        SYSTEM_PREVIOUS_HOME, SYSTEM_CACHE_MB, SYSTEM_SETUP_HINT_SHOWN,
+        SYSTEM_PREVIOUS_HOME, SYSTEM_CACHE_MB, SYSTEM_SETUP_HINT_SHOWN, SYSTEM_FRAME_MODE,
     )
 }
 
@@ -219,6 +220,7 @@ internal object SettingsCodec {
             previousHome?.let { m[k.SYSTEM_PREVIOUS_HOME] = it }
             m[k.SYSTEM_CACHE_MB] = cacheMb
             m[k.SYSTEM_SETUP_HINT_SHOWN] = setupHintShown
+            m[k.SYSTEM_FRAME_MODE] = frameMode.name
         }
         return m
     }
@@ -333,6 +335,7 @@ internal object SettingsCodec {
                 previousHome = prefs[k.SYSTEM_PREVIOUS_HOME] ?: previousHome,
                 cacheMb = prefs[k.SYSTEM_CACHE_MB] ?: cacheMb,
                 setupHintShown = prefs[k.SYSTEM_SETUP_HINT_SHOWN] ?: setupHintShown,
+                frameMode = enumOr(prefs, k.SYSTEM_FRAME_MODE, frameMode),
             )
         }
         return SettingsRules.clamp(Settings(server, photos, slideshow, overlays, weather, schedule, display, system))

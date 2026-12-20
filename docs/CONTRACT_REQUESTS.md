@@ -102,3 +102,17 @@ Add new entries at the end, one `###` heading each:
   toggling does not rebuild the pool.
 - **Requesting feature:** owner, via the orchestrator.
 - **Status:** accepted (2026-12-20).
+
+### 2026-12-20 · F00 (orchestrator) · Phones and tablets
+
+- **What:** `FrameMode { Auto, On, Off }` and `FrameMode.isActive(root)` in `core.model`;
+  `Settings.System.frameMode` (default `Auto`, key `system.frameMode`); new interface
+  `DeviceMode` (`frameModeActive`, `exactAlarmsAllowed`, `refresh()`) with `FakeDeviceMode`;
+  `AppContainer.deviceMode`; `core.ui.WindowSize`, `LocalWindowSize`, the phone and tablet
+  preview annotations and Robolectric qualifier constants.
+- **Why:** phones and tablets must not get kiosk behaviour, and screens need the window size.
+- **Who is affected:** F01 (codec), F04-F06 (sizes), F07-F10 (layouts, frame mode and exact
+  timing rows), F11 (owns `AndroidDeviceMode`, gates kiosk features), F12 (gates root screen
+  off, exact alarm fallback), F03 (exact alarm fallback).
+- **Requesting feature:** owner, via the orchestrator.
+- **Status:** accepted (2026-12-20).

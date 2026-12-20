@@ -21,12 +21,11 @@ Requirements covered: NFR-1, NFR-2, NFR-9 (partly), NFR-12 (logger only), NFR-13
 | Kotlin | the version AGP 9.5's built-in Kotlin uses; no separate Kotlin Gradle plugin | assumption: confirm in this task |
 | Compose | Compose BOM 2026.12.00 | verified, [Compose BOM page](https://developer.android.com/develop/ui/compose/bom) |
 | compileSdk | 36 | assumption: latest stable SDK installed |
-| minSdk / targetSdk | 29 / 29 | from the device (Android 10). targetSdk stays 29: sideloaded, never on Play, and it keeps legacy external storage (F01 export) |
-| ABI | `armeabi-v7a` only, via `ndk.abiFilters` | from the device: 32-bit userspace |
+| minSdk / targetSdk | 29 / 37 | minSdk from the device (Android 10). targetSdk 37 since phones and tablets (2026-12-20, `docs/DECISIONS.md`); the frame behaves as with 29 |
+| ABI | `armeabi-v7a` and `arm64-v8a`, via `ndk.abiFilters` | the frame has a 32-bit userspace; phones and tablets are 64-bit |
 | Version catalog | all versions in `gradle/libs.versions.toml`; no version strings in build files | rule |
 
-If AGP 9.5 refuses `targetSdk 29` with a hard error, use the lowest targetSdk it accepts and
-record it in `docs/DECISIONS.md`; do not change minSdk.
+Phones and tablets (2026-12-20): see `docs/DECISIONS.md` "Phones and tablets: foundations".
 
 ## 2. Allowed libraries
 
@@ -98,7 +97,7 @@ in `res/drawable/<feature>_*.xml` so no two agents touch the same resource file.
   share one thread pool and connection pool; F02). Classes receive dependencies as constructor
   parameters and never reach into the container. ViewModels are built with
   `viewModelFactory { initializer { ... } }` reading from the container.
-- `MainActivity` is the only activity. `launchMode="singleTask"`, `screenOrientation="landscape"`,
+- `MainActivity` is the only activity. `launchMode="singleTask"`, no fixed orientation (landscape only in frame mode, `DeviceMode`),
   `excludeFromRecents="false"`, theme with no action bar. It hosts `PFrameNavHost`.
 - Activity-alias `HomeAlias` (category `HOME` + `DEFAULT`) targeting `MainActivity`,
   `android:enabled="false"` in the manifest. F11 enables it only when "Use as Home app" is on.
@@ -191,6 +190,7 @@ spec settings catalog. F01 stores it; everyone else reads it from
 | `system.previousHome` | String? (flattened ComponentName) | null | BOOT-7 |
 | `system.cacheMb` | Int 100..4096 | 500 | OFF-1 |
 | `system.setupHintShown` | Boolean | false | setup "swipe down" hint |
+| `system.frameMode` | `FrameMode` (Auto, On, Off) | Auto | kiosk behaviour; Auto is on with root |
 
 Note: the product spec's catalog says Location default "Automatic". There is no automatic
 location any more (WTH-2), so the default is "not set" and the weather overlay stays hidden
@@ -227,6 +227,7 @@ source exists.
 | `WeatherRepository` | `now: StateFlow<WeatherNow?>`; `suspend search(text): Outcome<List<PlaceMatch>>`; `suspend refresh()` | F07 |
 | `RootShell` | `status: StateFlow<RootStatus>` (Unknown, Granted, Denied, Missing); `suspend run(cmd: RootCommand): Outcome<String>`; `suspend probe()` | F11 |
 | `HomeRole` | `suspend enable(): Outcome<Unit>`; `suspend disable(): Outcome<Unit>`; `isHome(): Boolean`; `openHomeChooser()` | F11 |
+| `DeviceMode` (2026-12-20) | `frameModeActive: StateFlow<Boolean>`; `exactAlarmsAllowed: StateFlow<Boolean>`; `refresh()` | F11 (written by F00) |
 | `ScreenController` | `suspend sleep()`; `suspend wake()`; `setWindowBrightness(level: Float?)`; `state: StateFlow<ScreenState>` (On, Dimmed(level), Off) | F12 |
 | `ScheduleService` | `active: StateFlow<Boolean>`; `wakeForMinutes(n)` | F12 |
 
@@ -256,7 +257,12 @@ text of each). No free-form root strings anywhere.
   Inject a `DispatcherProvider` so tests can swap dispatchers.
 - All times go through `AppClock`.
 - Strings in `strings_<feature>.xml`, English only.
-- Text sizes: body 20 sp minimum on settings screens; overlay sizes in F06.
+- Text sizes: body 20 sp minimum on settings screens when the window is Expanded (the frame),
+  16 sp on Compact and Medium windows; `PFrameTheme` picks the typography from
+  `LocalWindowSize`. Overlay sizes in F06.
+- Screen sizes: read `LocalWindowSize` (Compact <600 dp, Medium <840 dp, Expanded; `isShort`
+  under 480 dp tall). Screen previews use `@AllScreensPreview` (frame, phone, tablet).
+  Robolectric tests default to the frame; phone tests use `PHONE_QUALIFIERS`.
 - Compose previews at `device = "spec:width=1138dp,height=711dp,dpi=180"`.
 - Every task ends with `./gradlew assembleDebug testDebugUnitTest lintDebug` passing.
 - Decisions that differ from a spec go in `docs/DECISIONS.md` with the date and reason.
@@ -266,8 +272,10 @@ text of each). No free-form root strings anywhere.
 `INTERNET`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`,
 `SYSTEM_ALERT_WINDOW` (needed to start an activity from the background on Android 10,
 [background activity starts](https://developer.android.com/guide/components/activities/background-starts)),
-`SCHEDULE_EXACT_ALARM` is not needed on API 29, `WRITE_EXTERNAL_STORAGE` and
-`READ_EXTERNAL_STORAGE` (settings export, F01) with `requestLegacyExternalStorage="true"`,
+`SCHEDULE_EXACT_ALARM` (Android 14+ denies it by default; F09 "Exact timing" asks for it),
+`WRITE_EXTERNAL_STORAGE` and `READ_EXTERNAL_STORAGE` with `maxSdkVersion="29"` (settings
+export, F01) with `requestLegacyExternalStorage="true"`; a `<queries>` entry for the HOME
+intent (F11 Home role, package visibility),
 `FOREGROUND_SERVICE` (only if F11 needs it). `usesCleartextTraffic="false"`.
 
 ## 10. Build variants

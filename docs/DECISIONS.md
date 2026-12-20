@@ -959,3 +959,48 @@ Owner-approved changes to F06 sections 4 and 5:
   photo; without prefetch each one waits for a request.
 - **Cache size:** F02's LRU stays at 30. At most 20 ahead plus the current one and the split
   partner fit.
+
+## 2026-12-20 · Phones and tablets: foundations (F00, orchestrator)
+
+Owner decisions: PFrame also runs on phones and tablets. The app rotates freely; kiosk
+behaviour sits behind "Dedicated frame mode"; text and controls scale by window size;
+targetSdk goes to 37; an "Exact timing" setting asks for exact alarms. **Rule: the frame
+behaves as before.**
+
+- **Frame mode:** `Settings.System.frameMode: FrameMode { Auto, On, Off }`, default `Auto`,
+  stored as `system.frameMode`. `FrameMode.isActive(root)` is `On`, or `Auto` with root
+  `Granted`. The new contract `DeviceMode.frameModeActive` combines it with
+  `RootShell.status`. While root is `Unknown` (before the probe, e.g. in the boot receiver),
+  `Auto` uses the last probe result saved in `pframe_system` prefs (`lastRootStatus`). The
+  frame has root, so it is in frame mode with no migration.
+- **Exact alarms:** `DeviceMode.exactAlarmsAllowed` is `AlarmManager.canScheduleExactAlarms()`
+  on Android 12+, true below. `refresh()` reads it again; `MainActivity.onResume` calls it.
+  `SCHEDULE_EXACT_ALARM` is declared.
+- **Implementation:** `system.AndroidDeviceMode` is written by F00 (not F11) so F09, F11 and
+  F12 agents can build on it in parallel; F11 owns it from here.
+- **Orientation:** no manifest lock. `MainActivity` sets `SCREEN_ORIENTATION_LANDSCAPE` in
+  frame mode, else `UNSPECIFIED`. Android 16+ ignores the lock on large screens (accepted).
+- **Window size:** `core.ui.WindowSize` from `Configuration.screenWidthDp/screenHeightDp`
+  (no window-size-class library: not in the allowed list). Compact <600 dp, Medium <840 dp,
+  else Expanded; `isShort` under 480 dp tall. `textClass` is Compact for short windows, so a
+  phone on its side (891x411 dp) does not get the frame's type. The frame (1138x711) is
+  Expanded with `PFrameTypography` unchanged.
+- **Type:** `PFrameTheme` provides `LocalWindowSize` and picks `PFrameTypography`,
+  `PFrameTypographyMedium` or `PFrameTypographyCompact`. The 20 sp settings body rule now
+  applies to Expanded; 16 sp on smaller windows.
+- **Tests:** `robolectric.properties` now defaults to the frame (`w1138dp-h711dp-land`),
+  so existing tests see the frame as before. `PHONE_QUALIFIERS` and friends are in
+  `core.ui.Previews`; `AppShellPhoneTest` and `AppShellPhoneLandscapeTest` repeat the shell
+  test on a phone.
+- **targetSdk 37** (was 29, F00 section 1). Effects on the frame (Android 10): none, since a
+  target only changes behaviour on Android versions that know it. Phones and tablets:
+  storage permissions are `maxSdkVersion="29"` (F01 export uses the file picker on 11+, F09),
+  a HOME `<queries>` entry for the Home role, exact alarms may be denied (F03, F11, F12 fall
+  back), and edge to edge is enforced on 15+. `MainActivity` calls `enableEdgeToEdge()` on
+  Android 15+ only; older Android keeps the system bars, because the slideshow's immersive
+  mode restores `decorFitsSystemWindows` for other screens.
+- **ABI:** `armeabi-v7a` and `arm64-v8a`; no x86_64, so lint `ChromeOsAbiSupport` stays
+  disabled. Lint `OldTargetApi` and `ExpiredTargetSdkVersion` are no longer disabled.
+- **Backup:** `allowBackup="false"` does not stop device-to-device transfer on Android 12+, so
+  `dataExtractionRules` excludes every domain from cloud backup and device transfer (the API
+  key and header values must not move to another device; settings export is the way).
