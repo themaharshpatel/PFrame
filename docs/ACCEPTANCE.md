@@ -107,6 +107,7 @@ Each comes from a spec's on-device section or a DECISIONS "needs frame" entry.
 - [ ] Wi-Fi off 10 min: offline mark, keeps going from cache, recovers on its own. Result: needs frame.
 - [ ] Three tap zones and swipe down work with a finger; the 200 dp long swipe does not misfire. Result: needs frame.
 - [ ] Immersive mode stays hidden after a transient swipe. Result: needs frame.
+- [ ] "Skip photos of people hidden in Immich" on: a photo of a person hidden on the Immich People page never appears; off: it can. Result: needs frame.
 
 ### F07 weather
 - [ ] City search finds the owner's city; weather shows within a minute; units switch. Result: needs frame.

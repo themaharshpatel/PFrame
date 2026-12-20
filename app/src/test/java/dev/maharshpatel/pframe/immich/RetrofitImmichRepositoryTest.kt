@@ -254,6 +254,19 @@ class RetrofitImmichRepositoryTest {
     }
 
     @Test
+    fun `detail flags a hidden person`() = runBlocking {
+        server.enqueue(
+            json("""{"id":"d2","type":"IMAGE","people":[{"id":"p1","name":"Ana","isHidden":false},{"id":"p2","name":"","isHidden":true}]}"""),
+        )
+        assertEquals(true, (repo.detail("d2") as Outcome.Ok).value.hasHiddenPerson)
+        server.enqueue(json("""{"id":"d3","type":"IMAGE","people":[{"id":"p1","name":"Ana","isHidden":false}]}"""))
+        assertEquals(false, (repo.detail("d3") as Outcome.Ok).value.hasHiddenPerson)
+        take()
+        take()
+        Unit
+    }
+
+    @Test
     fun `detail 404 is NotFound and sets lastCallFailure`() = runBlocking {
         server.enqueue(json("""{"message":"Asset not found"}""", 404))
         assertEquals(Outcome.Err(Failure.NotFound), repo.detail("gone"))

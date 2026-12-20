@@ -50,6 +50,7 @@ fun yearsAgo(ref: PhotoRef, today: LocalDate): Int? {
  * @property description EXIF or Immich description.
  * @property people names of people tagged, empty names dropped.
  * @property orientation EXIF orientation (1..8) if known.
+ * @property hasHiddenPerson true if any person on the photo is hidden in Immich.
  */
 data class PhotoDetail(
     val id: String,
@@ -60,6 +61,7 @@ data class PhotoDetail(
     val description: String? = null,
     val people: List<String> = emptyList(),
     val orientation: Int? = null,
+    val hasHiddenPerson: Boolean = false,
 )
 
 /**

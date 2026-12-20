@@ -11,6 +11,7 @@ import dev.maharshpatel.pframe.core.contracts.fakes.FakeImmichRepository
 import dev.maharshpatel.pframe.core.model.Failure
 import dev.maharshpatel.pframe.core.model.LoadedPhoto
 import dev.maharshpatel.pframe.core.model.Outcome
+import dev.maharshpatel.pframe.core.model.PhotoDetail
 import dev.maharshpatel.pframe.core.model.PhotoRef
 import dev.maharshpatel.pframe.core.model.PoolQuery
 import dev.maharshpatel.pframe.core.model.SearchPage
@@ -74,6 +75,15 @@ class RecordingImmich(
 ) : ImmichRepository by inner {
     val searchTimes = mutableListOf<Long>()
     val pageSizes = mutableListOf<Int>()
+
+    /** Ids whose details report a hidden person. */
+    val hiddenPersonIds = mutableSetOf<String>()
+
+    /** The fake only knows `SampleData` ids, so a hidden id gets a synthetic detail. */
+    override suspend fun detail(id: String): Outcome<PhotoDetail> {
+        if (id in hiddenPersonIds) return Outcome.Ok(PhotoDetail(id, hasHiddenPerson = true))
+        return inner.detail(id)
+    }
 
     override suspend fun searchPage(query: PoolQuery, cursor: String?, pageSize: Int): Outcome<SearchPage> {
         searchTimes += scope.testScheduler.currentTime

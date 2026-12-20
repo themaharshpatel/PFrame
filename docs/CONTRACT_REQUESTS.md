@@ -87,3 +87,18 @@ Add new entries at the end, one `###` heading each:
 - **Requesting feature:** owner, via the orchestrator.
 - **Status:** accepted (2026-12-20).
 
+
+### 2026-12-20 · Owner · Skip photos of people hidden in Immich
+
+- **What:** `Settings.Photos.skipHiddenPeople: Boolean`, default `true`, stored by F01 under
+  `photos.skipHiddenPeople` and included in export (an old file imports as `true`).
+  `PhotoDetail.hasHiddenPerson: Boolean = false`, set by F02 from the `isHidden` flag of the
+  people on `GET /assets/{id}`. `FakePhotoPool.dropped` records ids passed to `drop`.
+- **Why:** Immich search has no filter for hidden people, so photos that show them reach the
+  slideshow although the picker lists only visible people. Sending every hidden person's id in
+  a `none` filter would make the query huge.
+- **Who is affected:** F01 (codec), F02 (detail mapping), F05 (check before showing), F10
+  (switch in the sources panel). F03 is unchanged and `PoolQuery` has no new field, so
+  toggling does not rebuild the pool.
+- **Requesting feature:** owner, via the orchestrator.
+- **Status:** accepted (2026-12-20).

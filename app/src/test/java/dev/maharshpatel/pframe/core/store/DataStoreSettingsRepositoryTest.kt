@@ -55,6 +55,7 @@ class DataStoreSettingsRepositoryTest {
             includeArchived = true,
             excludedAlbumIds = setOf("album-x"),
             excludedPersonIds = setOf("person-x"),
+            skipHiddenPeople = false,
             dateFilter = DateFilter.Between(LocalDate.of(2020, 1, 2), null),
             minRating = 3,
             order = PhotoOrder.NewestFirst,

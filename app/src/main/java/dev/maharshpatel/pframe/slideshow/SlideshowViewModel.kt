@@ -88,6 +88,8 @@ class SlideshowViewModel(
     private var outgoingJob: Job? = null
     private var pauseIconJob: Job? = null
     private var detailJob: Job? = null
+    private var prefetchJob: Job? = null
+    private val detailPrefetcher = DetailPrefetcher(immich)
     private var nextKey = 0L
     private val failedOnce = mutableSetOf<String>()
 
@@ -218,15 +220,24 @@ class SlideshowViewModel(
 
     /** Section 3: next ref, decode (404 drops and tries again, max 5), optional split. */
     private suspend fun stepForward(): Turn {
-        repeat(MAX_TRIES) { attempt ->
+        var attempt = 0
+        var hiddenSkips = 0
+        while (attempt < MAX_TRIES) {
             // NFR-5: the very first frame prefers a photo that is already cached.
-            val firstFrame = attempt == 0 && inner.value.current == null
+            val firstFrame = attempt == 0 && hiddenSkips == 0 && inner.value.current == null
             val ref = (if (firstFrame) pool.nextCached() else null) ?: pool.next()
             if (ref == null) {
                 val empty = pool.state.value is PoolState.Empty
                 inner.update { it.copy(poolEmpty = empty) }
                 return Turn.Retry
             }
+            // Skipped photos do not use up a load attempt, up to a bound.
+            if (hiddenSkips < MAX_HIDDEN_SKIPS && showsHiddenPerson(ref)) {
+                hiddenSkips++
+                pool.drop(ref.id)
+                continue
+            }
+            attempt++
             when (val result = images.load(ref)) {
                 is Outcome.Ok -> {
                     show(buildFrame(ref, result.value), SlideDirection.Forward)
@@ -236,6 +247,18 @@ class SlideshowViewModel(
             }
         }
         return Turn.Wait
+    }
+
+    /**
+     * True when [skipHiddenPeople][Settings.Photos.skipHiddenPeople] is on and [ref] shows a person
+     * hidden in Immich. Uses the cached photo details; if they cannot be loaded (offline), the
+     * photo is shown.
+     */
+    private suspend fun showsHiddenPerson(ref: PhotoRef): Boolean {
+        if (!settingsRepository.settings.value.photos.skipHiddenPeople) return false
+        val hidden = (immich.detail(ref.id) as? Outcome.Ok)?.value?.hasHiddenPerson == true
+        if (hidden) Log.i(TAG, "Skipping ${ref.id}: shows a hidden person")
+        return hidden
     }
 
     /** Previous photo from the back stack, skipping photos already on screen (split view). */
@@ -279,7 +302,8 @@ class SlideshowViewModel(
         val first = SlidePhoto(ref, photo)
         val single = Frame.Single(first, nextKey++)
         if (!settingsRepository.settings.value.slideshow.splitPortraits || !photo.isPortrait) return single
-        val candidate = pool.peekNext(SPLIT_LOOKAHEAD).firstOrNull { it.id != ref.id && it.isPortraitBySize }
+        val candidate = pool.peekNext(SPLIT_LOOKAHEAD)
+            .firstOrNull { it.id != ref.id && it.isPortraitBySize && !showsHiddenPerson(it) }
             ?: return single
         val second = when (val result = images.load(candidate)) {
             is Outcome.Ok -> result.value
@@ -310,6 +334,20 @@ class SlideshowViewModel(
         for (id in ids) pool.markShown(id)
         loadDetails(frame, settings.overlays)
         images.prefetch(pool.peekNext(PREFETCH))
+        prefetchDetails(ids)
+    }
+
+    /** Loads the details of the next photos ahead of time (see [DetailPrefetcher]). */
+    private fun prefetchDetails(shown: Set<String>) {
+        val settings = settingsRepository.settings.value
+        val o = settings.overlays
+        val needed = settings.photos.skipHiddenPeople ||
+            o.photoDate || o.photoPlace || o.photoPeople || o.photoDescription
+        if (!needed) return
+        prefetchJob?.cancel()
+        prefetchJob = viewModelScope.launch {
+            detailPrefetcher.topUp(pool.peekNext(detailPrefetcher.batch), shown)
+        }
     }
 
     /** The outgoing frame is drawn under the incoming one until its transition ends. */
@@ -371,6 +409,9 @@ class SlideshowViewModel(
     private companion object {
         const val TAG = "Slideshow"
         const val MAX_TRIES = 5
+
+        /** Photos of hidden people skipped in one turn before showing whatever comes next. */
+        const val MAX_HIDDEN_SKIPS = 20
         const val SPLIT_LOOKAHEAD = 10
         const val PREFETCH = 3
         const val PAUSE_ICON_MS = 1_000L

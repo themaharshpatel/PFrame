@@ -149,6 +149,11 @@ fun SourcesPanel(
             checked = photos.includeArchived,
             onCheckedChange = { onChange(photos.copy(includeArchived = it)) },
         )
+        SourceSwitchRow(
+            title = stringResource(R.string.pickers_skip_hidden_people),
+            checked = photos.skipHiddenPeople,
+            onCheckedChange = { onChange(photos.copy(skipHiddenPeople = it)) },
+        )
         MemoriesSetting(
             mode = photos.memories,
             onChange = { onChange(photos.copy(memories = it)) },

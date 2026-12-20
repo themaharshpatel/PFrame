@@ -32,6 +32,9 @@ class FakePhotoPool(photos: List<PhotoRef> = SampleData.photos) : PhotoPool {
     /** Ids passed to [markShown], in order. */
     val shown = mutableListOf<String>()
 
+    /** Ids passed to [drop], in order. */
+    val dropped = mutableListOf<String>()
+
     /** Reasons passed to [rebuild]. */
     val rebuilds = mutableListOf<String>()
 
@@ -73,6 +76,7 @@ class FakePhotoPool(photos: List<PhotoRef> = SampleData.photos) : PhotoPool {
 
     /** Removes [id] from the pool. */
     override suspend fun drop(id: String) {
+        dropped += id
         val index = items.indexOfFirst { it.id == id }
         if (index < 0) return
         items.removeAt(index)
