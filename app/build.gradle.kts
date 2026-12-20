@@ -19,6 +19,31 @@ val userGradleProperties = Properties().apply {
 fun signingProp(name: String): String? =
     (findProperty(name) as String?) ?: userGradleProperties.getProperty(name)
 
+// The version lives in version.txt at the repo root; reading it through providers keeps the
+// configuration cache honest when it changes.
+val appVersionName: String =
+    (findProperty("pframe.versionName") as String?)
+        ?: providers.fileContents(rootProject.layout.projectDirectory.file("version.txt"))
+            .asText.orNull?.trim()?.takeIf { it.isNotEmpty() }
+        ?: throw GradleException("version.txt is missing or blank; it must hold the app version, e.g. 0.1.0")
+val appVersionCode: Int =
+    (findProperty("pframe.versionCode") as String?)?.let {
+        it.toIntOrNull()?.takeIf { code -> code > 0 }
+            ?: throw GradleException("pframe.versionCode must be a positive integer, got '$it'")
+    } ?: run {
+        val m = Regex("""^(\d+)\.(\d+)\.(\d+)""").find(appVersionName)
+            ?: throw GradleException("Version '$appVersionName' must start with major.minor.patch")
+        val (major, minor, patch) = m.destructured.toList().map { it.toLong() }
+        if (minor > 99 || patch > 99) {
+            throw GradleException("Version '$appVersionName': minor and patch must be at most 99")
+        }
+        val code = major * 10000 + minor * 100 + patch
+        if (code <= 0 || code > Int.MAX_VALUE) {
+            throw GradleException("Version '$appVersionName' gives versionCode $code; it must be positive")
+        }
+        code.toInt()
+    }
+
 android {
     namespace = "dev.maharshpatel.pframe"
     // 37.1 is the lowest that the pinned AndroidX, Compose and OkHttp releases accept, and is
@@ -35,12 +60,10 @@ android {
         // Phones and tablets (2026-12-20). The frame (Android 10) behaves as with 29: what a
         // target changes only applies on the Android versions that know about it.
         targetSdk = 37
-        // CI sets these from the release tag: -Ppframe.versionName / -Ppframe.versionCode.
-        versionCode = (findProperty("pframe.versionCode") as String?)?.let {
-            it.toIntOrNull()?.takeIf { code -> code > 0 }
-                ?: throw GradleException("pframe.versionCode must be a positive integer, got '$it'")
-        } ?: 1
-        versionName = (findProperty("pframe.versionName") as String?) ?: "1.0.0"
+        // The version comes from version.txt, maintained by release-please. -Ppframe.versionName
+        // and -Ppframe.versionCode override it for one-off builds.
+        versionName = appVersionName
+        versionCode = appVersionCode
 
         ndk {
             // The frame has a 32-bit userspace only (NFR-2); phones and tablets are 64-bit.

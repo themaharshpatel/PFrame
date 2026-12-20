@@ -1,6 +1,7 @@
 # Changelog
 
-Release notes for PFrame, newest first. `versionCode` goes up by one for every release.
+Release notes for PFrame, newest first. New entries are written by release-please from the
+Conventional Commit PR titles; `versionCode` is major×10000 + minor×100 + patch.
 
 ## 1.0.0 (versionCode 1) · unreleased
 

@@ -95,13 +95,20 @@ manifest and the build files.
 ## Git
 
 `main` stays green. Work on a `feat/...` or `chore/...` branch, open a PR with `gh`, and
-squash-merge. Don't tag `v1.0.0` until `docs/ACCEPTANCE.md` passes on the frame.
+squash-merge. **PR titles are Conventional Commits** (checked by `pr-title.yml`), because
+release-please builds the version and changelog from them: `feat(F05): ...` bumps minor,
+`fix(F02): ...` or `perf:` bumps patch, `!` before the colon marks a breaking change;
+`docs`, `refactor`, `test`, `build`, `ci`, `chore`, `style` don't bump.
+
+**Version:** `version.txt` is the single source; Gradle reads it (`versionCode = major*10000 +
+minor*100 + patch`). Never edit it or `CHANGELOG.md` release entries by hand, and never push
+`v*` tags: release-please does both. The first `1.0.0` is made only after `docs/ACCEPTANCE.md`
+passes on the frame, by merging a commit with the footer `Release-As: 1.0.0`.
 
 **CI** (`.github/workflows/ci.yml`) runs the gate on every PR and push to `main`.
-**Release** (`.github/workflows/release.yml`) runs on a pushed `vMAJOR.MINOR.PATCH[-suffix]`
-tag: gate, signed `assembleRelease` with `versionName` from the tag and
-`versionCode = major*10000 + minor*100 + patch`, then attaches `pframe-<version>.apk` to the
-GitHub release (a `-suffix` makes it a prerelease). Signing comes only from the repo secrets
+**Release** (`.github/workflows/release.yml`) runs on push to `main`: release-please keeps a
+"chore(main): release X.Y.Z" PR open; merging it tags `vX.Y.Z`, creates the GitHub release and
+builds the signed `pframe-<version>.apk` onto it. Signing comes only from the repo secrets
 `PFRAME_KEYSTORE_BASE64`, `PFRAME_KEYSTORE_PASSWORD`, `PFRAME_KEY_ALIAS` and
 `PFRAME_KEY_PASSWORD`; without them the release fails rather than shipping an unsigned APK.
 
