@@ -1,6 +1,7 @@
 package dev.maharshpatel.pframe.images
 
 import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
 import coil3.size.Size
 import coil3.transform.Transformation
 import dev.maharshpatel.pframe.core.model.BlurStrength
@@ -32,7 +33,7 @@ class BlurTransformation(
         software.getPixels(pixels, 0, width, 0, 0, width, height)
         val blurred = StackBlur.blur(pixels, width, height, radius)
         StackBlur.darken(blurred, dim)
-        val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val out = createBitmap(width, height)
         out.setPixels(blurred, 0, width, 0, 0, width, height)
         return out
     }

@@ -141,11 +141,16 @@ class SettingsRulesTest {
     }
 
     @Test
-    fun testStepOfEachFailure() {
-        assertEquals(0, TestSteps.failedStep(Failure.Unreachable()))
-        assertEquals(1, TestSteps.failedStep(Failure.ServerTooOld(dev.maharshpatel.pframe.core.model.SemVer(1, 0, 0), dev.maharshpatel.pframe.core.model.SemVer(3, 4, 0))))
-        assertEquals(2, TestSteps.failedStep(Failure.InvalidApiKey))
-        assertEquals(3, TestSteps.failedStep(Failure.MissingPermission("/api/x")))
+    fun testLinesUseSetupChecklist() {
+        // F13: settings shows F08's checklist; the failed step follows F08 section 3.
+        fun failedLine(f: Failure) = dev.maharshpatel.pframe.setup.checklist(TestLines.asSetupState(TestState.Done(Outcome.Err(f))))
+            .single { it.status == dev.maharshpatel.pframe.setup.CheckStatus.Failed }.check.ordinal
+        assertEquals(0, failedLine(Failure.Unreachable()))
+        assertEquals(1, failedLine(Failure.ServerTooOld(dev.maharshpatel.pframe.core.model.SemVer(1, 0, 0), dev.maharshpatel.pframe.core.model.SemVer(3, 4, 0))))
+        assertEquals(2, failedLine(Failure.InvalidApiKey))
+        assertEquals(2, failedLine(Failure.MissingPermission("/api/x")))
+        assertEquals(dev.maharshpatel.pframe.setup.TestState.Idle, TestLines.asSetupState(TestState.Idle))
+        assertEquals(LineMark.Ok, TestLines.mark(dev.maharshpatel.pframe.setup.CheckStatus.Passed))
     }
 
     @Test

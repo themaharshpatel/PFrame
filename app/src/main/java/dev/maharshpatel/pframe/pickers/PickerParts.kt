@@ -41,6 +41,8 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import dev.maharshpatel.pframe.R
 import dev.maharshpatel.pframe.core.model.Failure
+import dev.maharshpatel.pframe.setup.SetupRules
+import dev.maharshpatel.pframe.setup.resolve
 
 /** Test tags of the pickers and the sources panel. */
 object PickerTags {
@@ -227,25 +229,9 @@ internal fun PickerMessage(text: String) {
     )
 }
 
-/** The F08 error text of [failure] (F08 section 3 table). */
+/** The F08 error text of [failure] (F08 section 3 table); F08 owns the texts (F13 removed F10's copy). */
 @Composable
-fun failureText(failure: Failure): String = when (failure) {
-    is Failure.Unreachable -> stringResource(R.string.pickers_error_unreachable)
-    is Failure.Tls -> stringResource(R.string.pickers_error_tls)
-    Failure.Timeout -> stringResource(R.string.pickers_error_timeout)
-    is Failure.RejectedBeforeImmich -> stringResource(R.string.pickers_error_rejected)
-    Failure.InvalidApiKey -> stringResource(R.string.pickers_error_api_key)
-    is Failure.MissingPermission ->
-        stringResource(R.string.pickers_error_permission, failure.permission ?: failure.endpoint)
-    is Failure.ServerTooOld ->
-        stringResource(R.string.pickers_error_too_old, failure.found.toString(), failure.required.toString())
-    is Failure.BadResponse -> stringResource(R.string.pickers_error_other, failure.detail)
-    is Failure.Server -> stringResource(R.string.pickers_error_other, "HTTP ${failure.httpCode}")
-    Failure.NotFound -> stringResource(R.string.pickers_error_other, "HTTP 404")
-    Failure.RootUnavailable -> stringResource(R.string.pickers_error_other, "root")
-    is Failure.Unknown ->
-        stringResource(R.string.pickers_error_other, failure.cause?.javaClass?.simpleName ?: "unknown")
-}
+fun failureText(failure: Failure): String = SetupRules.failureText(failure).resolve()
 
 internal const val SKELETON_ROWS = 8
 internal val ROW_HEIGHT = 72.dp

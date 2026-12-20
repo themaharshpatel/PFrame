@@ -4,7 +4,8 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,7 +25,8 @@ class DataStoreSetupDraftStoreTest {
         return try {
             runBlocking { block(DataStoreSetupDraftStore(dataStore)) }
         } finally {
-            scope.cancel()
+            // Wait until the DataStore is closed before the next one opens the same file.
+            runBlocking { scope.coroutineContext[Job]!!.cancelAndJoin() }
         }
     }
 

@@ -41,14 +41,7 @@
     <string name="settings_header_add">Add header</string>
     <string name="settings_value_needed">Value needed</string>
     <string name="settings_test_connection">Test connection</string>
-    <string name="settings_test_reach">Reach server</string>
-    <string name="settings_test_version">Server version</string>
-    <string name="settings_test_key">API key</string>
-    <string name="settings_test_permissions">Permissions</string>
     <string name="settings_test_input">Check the server settings</string>
-    <string name="settings_test_immich">Immich %1$s</string>
-    <string name="settings_test_signed_in">Signed in as %1$s</string>
-    <string name="settings_test_missing">Missing permissions: %1$s</string>
     <string name="settings_run_setup">Run setup again</string>
     <string name="settings_run_setup_button">Start setup</string>
     <string name="settings_run_setup_hint">Walks through the setup steps with your current values</string>

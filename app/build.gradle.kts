@@ -35,7 +35,7 @@ android {
         // Android 10 frame, sideloaded, keeps legacy external storage for settings export.
         targetSdk = 29
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
 
         ndk {
             // The frame has a 32-bit userspace only (NFR-2).
