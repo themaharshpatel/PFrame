@@ -1,6 +1,218 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Owned by F09 (settings). Names start with "settings_". English only. -->
 <resources>
-    <string name="settings_placeholder">Settings, built by F09</string>
-    <string name="settings_logs_placeholder">Log viewer, built by F09</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_ok">OK</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_clear">Clear</string>
+    <string name="settings_open">Open</string>
+    <string name="settings_change">Change</string>
+    <string name="settings_off">Off</string>
+    <string name="settings_show">Show</string>
+    <string name="settings_hide">Hide</string>
+    <string name="settings_unknown">Unknown</string>
+    <string name="settings_seconds">%1$d s</string>
+    <string name="settings_seconds_decimal">%1$.1f s</string>
+    <string name="settings_minutes">%1$d min</string>
+    <string name="settings_hours">%1$d h</string>
+    <string name="settings_days">days</string>
+
+    <string name="settings_group_server">Server</string>
+    <string name="settings_group_photos">Photos</string>
+    <string name="settings_group_slideshow">Slideshow</string>
+    <string name="settings_group_overlays">Overlays</string>
+    <string name="settings_group_weather">Weather</string>
+    <string name="settings_group_schedule">Schedule</string>
+    <string name="settings_group_system">System</string>
+    <string name="settings_group_about">About</string>
+
+    <!-- Server -->
+    <string name="settings_server_url">Server URL</string>
+    <string name="settings_server_url_hint">photos.example.com</string>
+    <string name="settings_api_key">API key</string>
+    <string name="settings_api_key_empty">API key needed</string>
+    <string name="settings_headers">Custom headers</string>
+    <string name="settings_headers_hint">Sent with every request to your server</string>
+    <string name="settings_header_name">Name</string>
+    <string name="settings_header_value">Value</string>
+    <string name="settings_header_delete">Delete</string>
+    <string name="settings_header_add">Add header</string>
+    <string name="settings_value_needed">Value needed</string>
+    <string name="settings_test_connection">Test connection</string>
+    <string name="settings_test_reach">Reach server</string>
+    <string name="settings_test_version">Server version</string>
+    <string name="settings_test_key">API key</string>
+    <string name="settings_test_permissions">Permissions</string>
+    <string name="settings_test_input">Check the server settings</string>
+    <string name="settings_test_immich">Immich %1$s</string>
+    <string name="settings_test_signed_in">Signed in as %1$s</string>
+    <string name="settings_test_missing">Missing permissions: %1$s</string>
+    <string name="settings_run_setup">Run setup again</string>
+    <string name="settings_run_setup_button">Start setup</string>
+    <string name="settings_run_setup_hint">Walks through the setup steps with your current values</string>
+
+    <!-- Leaving with server changes -->
+    <string name="settings_leave_testing">Checking the server</string>
+    <string name="settings_leave_testing_text">Testing the new server settings…</string>
+    <string name="settings_leave_failed">The new server settings don\'t work</string>
+    <string name="settings_leave_fix">Fix</string>
+    <string name="settings_leave_discard">Discard server changes</string>
+
+    <!-- Photos -->
+    <string name="settings_sources">Sources</string>
+    <string name="settings_date_range">Date range</string>
+    <string name="settings_date_last">Last N days</string>
+    <string name="settings_date_between">Between dates</string>
+    <string name="settings_date_from">From: %1$s</string>
+    <string name="settings_date_to">To: %1$s</string>
+    <string name="settings_date_open">any</string>
+    <string name="settings_min_rating">Minimum rating</string>
+    <string name="settings_stars">%1$d ★</string>
+    <string name="settings_order">Order</string>
+    <string name="settings_order_shuffle">Shuffle</string>
+    <string name="settings_order_newest">Newest first</string>
+    <string name="settings_refresh_every">Refresh every</string>
+    <string name="settings_refresh_now">Refresh now</string>
+    <string name="settings_pool_empty">No photos in the pool yet</string>
+    <string name="settings_pool_building">Updating the photo list… %1$d %%</string>
+    <string name="settings_pool_ready">%1$s photos, updated %2$s</string>
+    <string name="settings_pool_failed">Last update failed: %1$s Showing %2$s photos.</string>
+
+    <!-- Slideshow -->
+    <string name="settings_interval">Interval</string>
+    <string name="settings_transition">Transition</string>
+    <string name="settings_transition_crossfade">Crossfade</string>
+    <string name="settings_transition_slide">Slide</string>
+    <string name="settings_transition_none">None</string>
+    <string name="settings_transition_length">Transition length</string>
+    <string name="settings_fit_mode">Fit mode</string>
+    <string name="settings_fit_blur">Fit with blurred fill</string>
+    <string name="settings_fill_crop">Fill and crop</string>
+    <string name="settings_blur_strength">Blur strength</string>
+    <string name="settings_blur_light">Light</string>
+    <string name="settings_blur_medium">Medium</string>
+    <string name="settings_blur_strong">Strong</string>
+    <string name="settings_blur_disabled">Only for Fit with blurred fill</string>
+    <string name="settings_split_portraits">Split view for portraits</string>
+
+    <!-- Overlays -->
+    <string name="settings_clock">Clock</string>
+    <string name="settings_12h">12 h</string>
+    <string name="settings_24h">24 h</string>
+    <string name="settings_date_format">Date format</string>
+    <string name="settings_weather_overlay">Weather</string>
+    <string name="settings_weather_needs_place">Shown once a location is set (Weather group)</string>
+    <string name="settings_photo_date">Photo date</string>
+    <string name="settings_photo_place">Photo place</string>
+    <string name="settings_photo_people">People</string>
+    <string name="settings_photo_description">Description</string>
+    <string name="settings_clock_corner">Clock corner</string>
+    <string name="settings_info_corner">Info corner</string>
+    <string name="settings_overlay_style">Style</string>
+    <string name="settings_style_none">None</string>
+    <string name="settings_style_solid">Solid</string>
+    <string name="settings_style_blur">Blur</string>
+    <string name="settings_text_size">Text size</string>
+    <string name="settings_size_small">Small</string>
+    <string name="settings_size_medium">Medium</string>
+    <string name="settings_size_large">Large</string>
+    <string name="settings_overlay_preview">Preview</string>
+    <string name="settings_preview_description">Sample description</string>
+
+    <!-- Weather -->
+    <string name="settings_location">Location</string>
+    <string name="settings_location_not_set">Not set</string>
+    <string name="settings_location_value">%1$s (%2$s, %3$s)</string>
+    <string name="settings_units">Units</string>
+    <string name="settings_units_metric">Metric (°C)</string>
+    <string name="settings_units_imperial">Imperial (°F)</string>
+    <string name="settings_weather_url">Weather API URL</string>
+    <string name="settings_weather_url_invalid">Must be an https URL; the old one is kept</string>
+    <string name="settings_weather_url_reset">Reset to Open-Meteo</string>
+    <string name="settings_weather_url_note">A custom URL must accept the same query parameters as Open-Meteo.</string>
+
+    <!-- Schedule -->
+    <string name="settings_active_hours">Active hours</string>
+    <string name="settings_active_hours_off">Off: the frame shows photos all the time</string>
+    <string name="settings_active_never_changes">The screen stays as it is all week</string>
+    <string name="settings_turns_off_at">Screen turns off at %1$s</string>
+    <string name="settings_turns_on_at">Screen turns on at %1$s</string>
+    <string name="settings_day_off">Off all day</string>
+    <string name="settings_copy_monday">Copy Monday to all</string>
+    <string name="settings_inactive_mode">Inactive mode</string>
+    <string name="settings_screen_off">Screen off</string>
+    <string name="settings_dimmed">Dimmed</string>
+    <string name="settings_dim_level">Dim level</string>
+    <string name="settings_brightness">Brightness</string>
+    <string name="settings_brightness_hint">Applies at once</string>
+    <string name="settings_brightness_system">System</string>
+    <string name="settings_brightness_manual">Manual</string>
+    <string name="settings_brightness_auto">Auto</string>
+    <string name="settings_brightness_level">Brightness level</string>
+
+    <!-- System -->
+    <string name="settings_start_on_boot">Start on boot</string>
+    <string name="settings_autostart">Autostart</string>
+    <string name="settings_boot_delay">Boot delay</string>
+    <string name="settings_restart_after_crash">Restart after crash</string>
+    <string name="settings_use_as_home">Use as Home app</string>
+    <string name="settings_home_failed">Couldn\'t change the Home app: %1$s</string>
+    <string name="settings_root">Root</string>
+    <string name="settings_root_grant">Grant</string>
+    <string name="settings_root_denied_hint">allow PFrame in your root manager, then tap Grant</string>
+    <string name="settings_root_missing_hint">some features use a fallback</string>
+    <string name="settings_cache_size">Cache size</string>
+    <string name="settings_cache_hint">Applies after restart. In use: %1$s</string>
+    <string name="settings_clear_cache">Clear cache</string>
+    <string name="settings_cache_cleared">Cache cleared</string>
+    <string name="settings_open_android">Open Android Settings</string>
+    <string name="settings_open_home_chooser">Open Home chooser</string>
+    <string name="settings_export">Export settings</string>
+    <string name="settings_export_button">Export</string>
+    <string name="settings_export_secrets">Include API key and header values</string>
+    <string name="settings_export_secrets_warning">The file will hold your API key in plain text. Anyone with the file can read your photos.</string>
+    <string name="settings_export_no_secrets">The API key and header values are left out; import keeps the ones on this frame.</string>
+    <string name="settings_file_hint">File: %1$s</string>
+    <string name="settings_exported">Saved to %1$s</string>
+    <string name="settings_import">Import settings</string>
+    <string name="settings_import_button">Import</string>
+    <string name="settings_import_confirm">Import settings?</string>
+    <string name="settings_import_text">This replaces your current settings.</string>
+    <string name="settings_import_server">Server: %1$s</string>
+    <string name="settings_import_with_secrets">The file includes the API key.</string>
+    <string name="settings_import_no_secrets">The file has no API key; the one on this frame is kept for the same server.</string>
+    <string name="settings_imported">Settings imported. Server changes are tested when you leave settings.</string>
+    <string name="settings_file_missing">No settings file at %1$s</string>
+    <string name="settings_file_failed">Couldn\'t use the settings file: %1$s</string>
+    <string name="settings_storage_denied">Storage permission refused</string>
+    <string name="settings_view_log">View log</string>
+    <string name="settings_test_crash">Test crash</string>
+    <string name="settings_test_crash_button">Crash</string>
+    <string name="settings_test_crash_hint">Debug builds only: checks restart after crash</string>
+    <string name="settings_exit">Exit PFrame</string>
+    <string name="settings_exit_button">Exit</string>
+    <string name="settings_exit_home">PFrame is the Home app; turn that off to leave</string>
+
+    <!-- About -->
+    <string name="settings_app_version">App version</string>
+    <string name="settings_immich_version">Immich server version</string>
+    <string name="settings_immich_version_unknown">Run Test connection to see it</string>
+    <string name="settings_device_id">Device ID</string>
+    <string name="settings_licences">Open-source licences</string>
+    <string name="settings_licence_androidx">AndroidX, Jetpack Compose, Material 3, Room, DataStore, WorkManager: Apache License 2.0</string>
+    <string name="settings_licence_kotlin">Kotlin, kotlinx.coroutines, kotlinx.serialization: Apache License 2.0</string>
+    <string name="settings_licence_coil">Coil: Apache License 2.0</string>
+    <string name="settings_licence_okhttp">OkHttp, Retrofit: Apache License 2.0</string>
+    <string name="settings_licence_open_meteo">Weather data by Open-Meteo.com, CC BY 4.0</string>
+
+    <!-- Log viewer -->
+    <string name="settings_log_title">Log</string>
+    <string name="settings_log_reload">Reload</string>
+    <string name="settings_log_copy_path">Copy path</string>
+    <string name="settings_log_share">Share</string>
+    <string name="settings_log_path">Copied: %1$s</string>
+    <string name="settings_log_loading">Loading…</string>
+    <string name="settings_log_empty">The log is empty</string>
 </resources>
