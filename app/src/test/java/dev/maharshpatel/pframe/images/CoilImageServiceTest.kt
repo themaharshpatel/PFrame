@@ -50,6 +50,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -66,13 +67,17 @@ class CoilImageServiceTest {
     private var server: MockWebServer? = null
 
     /**
-     * Loads Robolectric's native graphics runtime on the test thread. Otherwise the first
-     * Bitmap is made on a Coil worker thread, and on Linux the runtime's JNI setup aborts the
-     * test JVM there ("JniConstants: Class not found: java/nio/ShortBuffer").
+     * Loads Robolectric's native graphics runtime and its JNI class cache (JniConstants, filled
+     * on the first NIO buffer access) on the test thread. Otherwise that cache is filled on a
+     * Coil worker thread, and on Linux CI the lookup fails there and aborts the test JVM
+     * ("JniConstants: Class not found: java/nio/ShortBuffer"). Creating a Bitmap alone does not
+     * fill the cache.
      */
     @Before
     fun loadNativeGraphicsOnTestThread() {
-        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).recycle()
+        val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        bitmap.copyPixelsToBuffer(ByteBuffer.allocate(bitmap.byteCount))
+        bitmap.recycle()
     }
 
     @After
