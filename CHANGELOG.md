@@ -3,11 +3,11 @@
 Release notes for PFrame, newest first. New entries are written by release-please from the
 Conventional Commit PR titles; `versionCode` is major×10000 + minor×100 + patch.
 
-## 1.0.0 (versionCode 1) · unreleased
+## 1.0.0 highlights
 
 First release: a native Kotlin and Jetpack Compose Immich photo frame for the ZN-DP1002C
-frame (Android 10, armeabi-v7a, 1280×800). Not tagged yet: `v1.0.0` is tagged only after
-`docs/ACCEPTANCE.md` passes on the frame.
+frame (Android 10, armeabi-v7a, 1280×800). Released after `docs/ACCEPTANCE.md` was run and
+accepted on the frame (2026-12-20).
 
 - **Setup:** first-run flow with server URL, custom header editor, API key and a four-line
   Test connection (reach, version, key, permissions) with specific error texts; resumes where
