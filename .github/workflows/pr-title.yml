@@ -1,0 +1,29 @@
+name: PR title
+
+# release-please builds the version bump and changelog from squash-merge
+# commit titles, so every PR title must be a Conventional Commit.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  conventional-title:
+    name: Conventional Commit title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|perf|revert|docs|refactor|test|build|ci|chore|style)(\([A-Za-z0-9_./-]+\))?!?: .+'
+          if [[ "$TITLE" =~ $pattern ]]; then
+            echo "OK: $TITLE"
+          else
+            echo "::error::PR title must look like 'feat(F05): add crossfade' or 'fix: ...'."
+            echo "Types: feat fix perf revert docs refactor test build ci chore style. Add ! before : for a breaking change."
+            echo "Got: $TITLE"
+            exit 1
+          fi

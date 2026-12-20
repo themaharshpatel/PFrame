@@ -1,24 +1,50 @@
 name: Release
 
-# Runs when a version tag such as v1.2.3 is pushed (also when a GitHub release
-# creates a new tag). Builds a signed release APK and attaches it to the release.
+# On every push to main, release-please opens or updates the release PR
+# ("chore(main): release X.Y.Z", which bumps version.txt and CHANGELOG.md).
+# Merging that PR tags vX.Y.Z and creates the GitHub release; the build job
+# then attaches the signed APK. Gradle reads the version from version.txt.
+#
+# The build runs here, not in a tag-triggered workflow, because tags pushed
+# with GITHUB_TOKEN do not start other workflows.
 on:
   push:
-    tags: ["v*.*.*"]
+    branches: [main]
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
-  release:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+      version: ${{ steps.rp.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: rp
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  apk:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      VERSION: ${{ needs.release-please.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,20 +53,12 @@ jobs:
         with:
           cache-read-only: true
 
-      - name: Version from tag
-        id: version
+      - name: Check version.txt matches the tag
         run: |
-          tag="${GITHUB_REF_NAME}"
-          if [[ ! "$tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Tag $tag is not vMAJOR.MINOR.PATCH[-suffix]"; exit 1
+          file_version="$(tr -d '[:space:]' < version.txt)"
+          if [[ "$file_version" != "$VERSION" ]]; then
+            echo "::error::version.txt is '$file_version' but the release is '$VERSION'"; exit 1
           fi
-          major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
-          if (( minor > 99 || patch > 99 )); then
-            echo "::error::minor and patch must be 0-99 for versionCode"; exit 1
-          fi
-          echo "name=${tag#v}" >> "$GITHUB_OUTPUT"
-          echo "code=$(( major * 10000 + minor * 100 + patch ))" >> "$GITHUB_OUTPUT"
-          [[ -n "${BASH_REMATCH[4]}" ]] && echo "prerelease=true" >> "$GITHUB_OUTPUT" || echo "prerelease=false" >> "$GITHUB_OUTPUT"
 
       - name: Restore signing keystore
         env:
@@ -60,8 +78,6 @@ jobs:
           ORG_GRADLE_PROJECT_pframe.keystore.password: ${{ secrets.PFRAME_KEYSTORE_PASSWORD }}
           ORG_GRADLE_PROJECT_pframe.key.alias: ${{ secrets.PFRAME_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_pframe.key.password: ${{ secrets.PFRAME_KEY_PASSWORD }}
-          ORG_GRADLE_PROJECT_pframe.versionName: ${{ steps.version.outputs.name }}
-          ORG_GRADLE_PROJECT_pframe.versionCode: ${{ steps.version.outputs.code }}
         run: bash ./gradlew assembleRelease --stacktrace
 
       - name: Check APK is signed
@@ -70,22 +86,12 @@ jobs:
           [[ -f "$apk" ]] || { echo "::error::Signed APK not found (got: $(ls app/build/outputs/apk/release/))"; exit 1; }
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$apksigner" verify --print-certs "$apk" | grep -v -i "digest" | head -3
-          cp "$apk" "$RUNNER_TEMP/pframe-${{ steps.version.outputs.name }}.apk"
+          cp "$apk" "$RUNNER_TEMP/pframe-$VERSION.apk"
 
-      - name: Publish GitHub release
+      - name: Attach APK to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          APK: ${{ runner.temp }}/pframe-${{ steps.version.outputs.name }}.apk
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
-        run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
-          else
-            flags=(--generate-notes --verify-tag)
-            [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
-            gh release create "$TAG" "$APK" "${flags[@]}"
-          fi
+        run: gh release upload "$TAG" "$RUNNER_TEMP/pframe-$VERSION.apk" --clobber
 
       - name: Remove keystore
         if: always()

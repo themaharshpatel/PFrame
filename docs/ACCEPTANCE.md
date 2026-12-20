@@ -1,7 +1,7 @@
 # PFrame v1 acceptance checklist
 
 Owned by F13. v1 is done when every line below passes **on the frame** (ZN-DP1002C, Android 10,
-rooted) against the owner's Immich server. Then, and only then, tag `v1.0.0`.
+rooted) against the owner's Immich server. Then, and only then, merge the `Release-As: 1.0.0` commit, which makes release-please propose `v1.0.0`.
 
 Status on 2026-12-20: built and unit-tested off-device only. No frame was attached, so every
 on-device line is still open and marked **needs frame**. The JVM column of the traceability
@@ -183,11 +183,11 @@ Phone and tablet checks (Android 14+ phone without root, a tablet):
 
 ## 4. Release (F13 section 5)
 
-- [x] `versionName` 1.0.0, `versionCode` 1 (the first release; increment for every later one).
-- [x] `CHANGELOG.md`, newest first.
+- [x] `versionName` comes from `version.txt`; release-please proposes exactly `1.0.0` after the `Release-As: 1.0.0` commit. `versionCode` is major × 10000 + minor × 100 + patch, so 10000 for 1.0.0 (not set by hand).
+- [x] `CHANGELOG.md`, newest first, written by release-please.
 - [x] Release build has no fakes: `app.NoFakesInReleaseTest` (JVM).
 - [ ] `./gradlew assembleRelease` with the owner's keystore gives a signed `app-release.apk`. Result: needs owner's keystore.
-- [ ] Tag `v1.0.0` after every line above passes. Not done.
+- [ ] Merge the `Release-As: 1.0.0` commit after every line above passes; this creates tag `v1.0.0` and the signed APK on the release. Not done.
 
 ## 5. Requirement traceability
 

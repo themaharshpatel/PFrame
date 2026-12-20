@@ -83,12 +83,16 @@ pass:
 
 ## 5. Release
 
-- `versionName` is `1.0.0` for v1; `versionCode` 1 (no earlier release was published) and
-  increments every release after.
-- Release notes in `CHANGELOG.md`, newest first.
+- The version comes from `version.txt`, maintained by release-please (F00 section 10). The
+  first release is `1.0.0`; `versionCode` is major × 10000 + minor × 100 + patch, so 1.0.0
+  gives 10000 (no earlier release was published). Do not edit `version.txt` by hand.
+- Release notes in `CHANGELOG.md`, newest first, written by release-please from Conventional
+  Commit PR titles.
 - Release signing needs the keystore properties in `~/.gradle/gradle.properties` (F00
-  section 10); without them `assembleRelease` builds only an unsigned APK.
-- Tag `v1.0.0` in git only after the checklist passes on the frame.
+  section 10); without them `assembleRelease` builds only an unsigned APK. The GitHub release
+  workflow never publishes an unsigned APK.
+- The `v1.0.0` tag is created by merging the release-please PR, and only after the checklist
+  passes on the frame. Before that, merge a commit with the footer `Release-As: 1.0.0`.
 
 ## 6. Test hygiene
 

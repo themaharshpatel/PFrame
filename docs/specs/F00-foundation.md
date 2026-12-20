@@ -403,24 +403,44 @@ text of each). No free-form root strings anywhere.
   `adb install -r` (NFR-13).
 - Lint: `OldTargetApi` and `ExpiredTargetSdkVersion` are on; `ChromeOsAbiSupport` is
   disabled (section 1).
-- Version: `versionCode` and `versionName` come from the optional Gradle project properties
-  `pframe.versionCode` (default 1; a set value that is not a positive integer fails the build)
-  and `pframe.versionName` (default "1.0.0"). Pass them with `-P` or as `ORG_GRADLE_PROJECT_`
+- Version: the single source is the repo-root `version.txt` (currently `0.1.0`), maintained by
+  release-please (section below). `versionName` is the optional Gradle project property
+  `pframe.versionName` if set, else the content of `version.txt`. `versionCode` is the optional
+  property `pframe.versionCode` if set, else major × 10000 + minor × 100 + patch computed from
+  `versionName` (any `-suffix` is ignored). The build fails if `versionName` does not parse, if
+  minor or patch is above 99, or if it is `0.0.0`. A set `pframe.versionCode` that is not a
+  positive integer also fails the build. Pass properties with `-P` or as `ORG_GRADLE_PROJECT_`
   environment variables.
 
 ### CI and release (GitHub Actions)
 
-Workflows live in `.github/workflows/`. Both use JDK 25 (Temurin) and `gradle/actions/setup-gradle`.
+Workflows live in `.github/workflows/`. `ci.yml` and `release.yml` use JDK 25 (Temurin) and
+`gradle/actions/setup-gradle`.
 
 - `ci.yml` runs on every pull request, on push to `main` and on manual dispatch. Job "Build and
   lint" runs `assembleDebug lintDebug` and uploads the lint report and the debug APK. Job
   "Unit tests" runs `testDebugUnitTest` and uploads the test reports only on failure.
-- `release.yml` runs when a tag matching `vMAJOR.MINOR.PATCH[-suffix]` is pushed. It runs the
-  gate (`assembleDebug testDebugUnitTest lintDebug`), then builds a signed `assembleRelease`
-  with `versionName` = the tag without `v` and `versionCode` = major × 10000 + minor × 100 +
-  patch (minor and patch 0–99). It checks the signature with `apksigner`, then attaches
-  `pframe-<version>.apk` to the GitHub release. The release is created with generated notes
-  if it does not exist; a `-suffix` makes it a prerelease.
+- `pr-title.yml` runs on every pull request and checks that the PR title is a Conventional
+  Commit: `type(scope)!: summary`. Types: feat, fix, perf, revert, docs, refactor, test, build,
+  ci, chore, style. The scope is optional and uses the feature id (for example
+  `feat(F05): ...`). `feat` bumps the minor version, `fix` and `perf` the patch, and `!` marks
+  a breaking change. The changelog shows Features, Bug Fixes, Performance, Reverts and
+  Documentation; the other types are hidden.
+- `release.yml` runs on every push to `main`. Job "release-please" opens or updates the release
+  PR "chore(main): release X.Y.Z", which bumps `version.txt` and `CHANGELOG.md`. Config is in
+  `release-please-config.json` (release type "simple", tags `vX.Y.Z`, `bump-minor-pre-major`
+  so breaking changes before 1.0 bump the minor) and `.release-please-manifest.json`; the
+  bootstrap is the merge of PR #30. Merging the release PR creates the tag `vX.Y.Z` and the
+  GitHub release with the changelog as its notes. Job "apk" runs in the same workflow, because
+  a tag pushed with `GITHUB_TOKEN` does not start other workflows. It checks that `version.txt`
+  equals the release version, runs the gate (`assembleDebug testDebugUnitTest lintDebug`), then
+  builds a signed `assembleRelease`. It checks the signature with `apksigner`, then uploads
+  `pframe-<version>.apk` to the GitHub release.
+- Release PRs are opened with `GITHUB_TOKEN`, so CI does not run on them. They change only
+  `version.txt` and `CHANGELOG.md`. The repo setting "Allow GitHub Actions to create and approve
+  pull requests" (Settings → Actions → General) must be on.
+- The first release is 1.0.0: after `docs/ACCEPTANCE.md` passes on the frame, merge a commit
+  whose body has the footer `Release-As: 1.0.0`. release-please then proposes exactly 1.0.0.
 - Signing uses only these repo secrets: `PFRAME_KEYSTORE_BASE64`, `PFRAME_KEYSTORE_PASSWORD`,
   `PFRAME_KEY_ALIAS`, `PFRAME_KEY_PASSWORD`. They are passed as the
   `pframe.keystore.path`, `pframe.keystore.password`, `pframe.key.alias` and
