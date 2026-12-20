@@ -73,7 +73,7 @@ class RootCommandException(val exitCode: Int, val stderr: String) :
     IOException("root command failed with exit code $exitCode")
 
 /**
- * [RootShell] that runs `su -c <command>` (F11 section 2): one command at a time, 5 s
+ * [RootShell] that runs `su -c <command>`, or `su 0 sh -c <command>` on AOSP su (F11 section 2): one command at a time, 5 s
  * timeout (the process is killed on timeout), on the `io` dispatcher. Only the texts from
  * [RootCommands] are ever run.
  *
@@ -151,9 +151,43 @@ class SuRootShell(
         Log.i(TAG, "Root probe: ${state.value}")
     }
 
-    private suspend fun execute(text: String): Exec = withContext(dispatchers.io) {
+    /** Chosen `su` argv style; null until the first command shows which one works. */
+    private var style: SuStyle? = null
+
+    private enum class SuStyle { DashC, Toybox }
+
+    private fun argv(style: SuStyle, text: String): List<String> = when (style) {
+        SuStyle.DashC -> listOf("su", "-c", text)
+        SuStyle.Toybox -> listOf("su", "0", "sh", "-c", text)
+    }
+
+    /**
+     * Runs [text] as root. The first call tries `su -c`; only when that fails with a usage
+     * error ("invalid uid/gid", the AOSP/toybox su) is `su 0 sh -c` tried, and whichever
+     * works is remembered. A real denial never falls back.
+     */
+    private suspend fun execute(text: String): Exec {
+        style?.let { return executeWith(it, text) }
+        val first = executeWith(SuStyle.DashC, text)
+        if (first is Exec.Done && first.exitCode != 0 && first.isUsageError()) {
+            val second = executeWith(SuStyle.Toybox, text)
+            if (second is Exec.Done && second.exitCode == 0) {
+                style = SuStyle.Toybox
+                Log.i(TAG, "su style: toybox (su 0 sh -c)")
+                return second
+            }
+            return first
+        }
+        if (first is Exec.Done && first.exitCode == 0) style = SuStyle.DashC
+        return first
+    }
+
+    private fun Exec.Done.isUsageError(): Boolean =
+        "invalid uid/gid" in stderr || "invalid uid/gid" in stdout
+
+    private suspend fun executeWith(style: SuStyle, text: String): Exec = withContext(dispatchers.io) {
         val process = try {
-            processFactory.start(listOf("su", "-c", text))
+            processFactory.start(argv(style, text))
         } catch (_: IOException) {
             return@withContext Exec.NotFound
         }

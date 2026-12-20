@@ -37,12 +37,18 @@ class SuRootShellTest {
     }
 
     /** Answers each `su -c <text>` with [answer]; records the commands. */
-    private class FakeFactory(private val answer: (String) -> FakeProcess?) : ProcessFactory {
+    private class FakeFactory(
+        private val answer: (String) -> FakeProcess?,
+    ) : ProcessFactory {
+        private var byCommand: ((List<String>) -> FakeProcess)? = null
+        constructor(unused: Nothing?, byCommand: (List<String>) -> FakeProcess) : this({ null }) {
+            this.byCommand = byCommand
+        }
         val commands = mutableListOf<List<String>>()
         val processes = mutableListOf<FakeProcess>()
         override fun start(command: List<String>): RunningProcess {
             commands += command
-            val p = answer(command[2]) ?: throw IOException("Cannot run program \"su\": error=2, No such file or directory")
+            val p = byCommand?.invoke(command) ?: answer(command.last()) ?: throw IOException("Cannot run program \"su\": error=2, No such file or directory")
             processes += p
             return p
         }
@@ -164,5 +170,41 @@ class SuRootShellTest {
         val result = shell.run(RootCommand.RestoreHome("x; reboot"))
         assertTrue(result is Outcome.Err)
         assertEquals(listOf("id"), factory.commands.map { it[2] })
+    }
+
+    @Test
+    fun `toybox usage error falls back to su 0 sh -c and sticks`() = runTest {
+        val factory = FakeFactory(null) { command ->
+            if (command[1] == "-c") FakeProcess(err = "su: invalid uid/gid '-c'", exit = 1)
+            else granted(command.last())
+        }
+        val shell = shell(factory)
+        shell.probe()
+        assertEquals(RootStatus.Granted, shell.status.value)
+        assertEquals(listOf("su", "-c", "id"), factory.commands[0])
+        assertEquals(listOf("su", "0", "sh", "-c", "id"), factory.commands[1])
+
+        assertEquals(Outcome.Ok("ok"), shell.run(RootCommand.Sleep))
+        assertEquals(3, factory.commands.size)
+        assertEquals(listOf("su", "0", "sh", "-c", "input keyevent KEYCODE_SLEEP"), factory.commands[2])
+    }
+
+    @Test
+    fun `magisk style keeps using su -c without fallback`() = runTest {
+        val factory = FakeFactory(granted)
+        val shell = shell(factory)
+        shell.probe()
+        shell.run(RootCommand.Sleep)
+        assertTrue(factory.commands.all { it[1] == "-c" && it.size == 3 })
+        assertEquals(2, factory.commands.size)
+    }
+
+    @Test
+    fun `real denial does not fall back`() = runTest {
+        val factory = FakeFactory { FakeProcess(err = "su: permission denied", exit = 1) }
+        val shell = shell(factory)
+        shell.probe()
+        assertEquals(RootStatus.Denied, shell.status.value)
+        assertEquals(1, factory.commands.size)
     }
 }
