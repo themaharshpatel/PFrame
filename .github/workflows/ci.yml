@@ -63,6 +63,19 @@ jobs:
             21
             25
       - uses: gradle/actions/setup-gradle@v4
+      - name: Log each test in the build output
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/test-logging.gradle <<'GRADLE'
+          allprojects {
+            tasks.withType(Test).configureEach {
+              testLogging {
+                events "started", "failed", "skipped"
+                exceptionFormat "full"
+              }
+            }
+          }
+          GRADLE
       - name: Run unit tests
         run: bash ./gradlew testDebugUnitTest --stacktrace
       - name: Upload test reports
