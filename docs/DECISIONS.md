@@ -369,6 +369,38 @@ F01's spec marks no facts as **assumption**. These are choices where the spec le
 - `strings` on `settings.preferences_pb` shows no API key.
 - A root `GrantStorage` grant takes effect without restarting the app.
 
+## 2026-12-20 · F10 · Source pickers
+
+F10 has no **assumption** items of its own. It relies on F02's checked results (count through
+`/search/statistics` with slow fallback; `albums`/`people` cached 5 minutes; absolute image
+URLs). Choices where the spec is open:
+
+- **Exclude-mode conflict follows the effective sources.** "Already included" disables an
+  item in exclude mode only while All photos is off. With All photos on, `PoolQuery.from`
+  ignores the include lists, so stale ids there must not stop the owner from excluding that
+  album or person. Include mode always disables excluded items ("Already excluded").
+  A selected item with a conflict can still be unselected.
+- `SourcesPanel` comes in two forms: a stateless one (`photos`, `onChange`, `onOpenPicker`,
+  `matchCount`, `onRetryCount`) and `SourcesPanel(container, navigator, photos, onChange)`,
+  which runs the match count and opens the pickers with the current draft. **The stateful one
+  collects `Navigator.photosResults` and hands each picker result to `onChange`; F08 and F09
+  must not collect `photosResults` themselves** (each result is delivered once).
+  `MemoriesSetting`, `MatchCountLine`, `SourceSwitchRow`, `SourceLinkRow` and `failureText`
+  are public for F08/F09 to reuse.
+- Match count: changes that give the same `PoolQuery` (memories, order, refresh hours) do not
+  count again; a newer change cancels a running count (`collectLatest`), as F02's fallback
+  paging can be slow. A failed count shows "Couldn't count photos" with a retry icon; the
+  last good number is not shown with it.
+- Counts are written with a no-break space between groups of three ("12 345"), as the spec
+  writes them, not with the locale's separator.
+- The Favorites switch is labelled "Favorites" (it is an ORed source, `PoolQuery.favorites`),
+  disabled like albums and people while All photos is on.
+- Selected ids the server no longer lists stay selected and show as a chip "Not on the
+  server", so the owner can remove them; nothing is dropped silently.
+- Load errors reuse the F08 texts (copied into `strings_pickers.xml`, since F08 is not built
+  yet; F08 may switch to `pickers.failureText`). Retry reloads with `forceReload = true`.
+- People grid: `GridCells.Adaptive(200.dp)` gives 5 columns at 1138 dp minus padding.
+- Icons are vector drawables `pickers_*` with Material icon paths (no icon library).
 ## 2026-12-20 · F04 · Image pipeline
 
 **Assumption: Immich `preview` images are already upright (SLD-7) — holds by the v3.4.2
