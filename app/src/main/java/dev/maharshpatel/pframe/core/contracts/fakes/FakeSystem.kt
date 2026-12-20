@@ -1,6 +1,7 @@
 package dev.maharshpatel.pframe.core.contracts.fakes
 
 import dev.maharshpatel.pframe.core.contracts.AppWatchdog
+import dev.maharshpatel.pframe.core.contracts.DeviceMode
 import dev.maharshpatel.pframe.core.contracts.HomeRole
 import dev.maharshpatel.pframe.core.contracts.RootShell
 import dev.maharshpatel.pframe.core.model.Failure
@@ -96,5 +97,35 @@ class FakeAppWatchdog : AppWatchdog {
     /** Sets [leftOnPurpose]. */
     override fun exitOnPurpose() {
         leftOnPurpose = true
+    }
+}
+
+/**
+ * Settable [DeviceMode].
+ *
+ * @param frameMode initial [DeviceMode.frameModeActive].
+ * @param exactAlarms initial [DeviceMode.exactAlarmsAllowed].
+ */
+class FakeDeviceMode(frameMode: Boolean = true, exactAlarms: Boolean = true) : DeviceMode {
+
+    /** Settable frame mode. */
+    val frameMode = MutableStateFlow(frameMode)
+
+    /** Settable exact alarm permission. */
+    val exactAlarms = MutableStateFlow(exactAlarms)
+
+    /** Number of [refresh] calls. */
+    var refreshes: Int = 0
+        private set
+
+    /** [frameMode]. */
+    override val frameModeActive: StateFlow<Boolean> = this.frameMode.asStateFlow()
+
+    /** [exactAlarms]. */
+    override val exactAlarmsAllowed: StateFlow<Boolean> = this.exactAlarms.asStateFlow()
+
+    /** Counts calls. */
+    override fun refresh() {
+        refreshes++
     }
 }

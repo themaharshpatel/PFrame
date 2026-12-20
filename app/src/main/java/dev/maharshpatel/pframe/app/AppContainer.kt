@@ -6,6 +6,7 @@ import androidx.work.DelegatingWorkerFactory
 import androidx.work.WorkerFactory
 import coil3.ImageLoader
 import dev.maharshpatel.pframe.core.contracts.AppWatchdog
+import dev.maharshpatel.pframe.core.contracts.DeviceMode
 import dev.maharshpatel.pframe.core.contracts.DefaultDispatcherProvider
 import dev.maharshpatel.pframe.core.contracts.DispatcherProvider
 import dev.maharshpatel.pframe.core.contracts.HomeRole
@@ -98,6 +99,9 @@ class AppContainer(private val app: Application) {
 
     /** Home app role (F11). */
     val homeRole: HomeRole by lazy { SystemModule.createHomeRole(app, rootShell, settingsRepository) }
+
+    /** Frame mode and exact alarm permission (F11, phones and tablets). */
+    val deviceMode: DeviceMode by lazy { SystemModule.createDeviceMode(app, appScope, settingsRepository, rootShell) }
 
     /** Restart after crash or kill (F11). */
     val watchdog: AppWatchdog by lazy { SystemModule.createWatchdog(app, appScope, settingsRepository, appClock) }

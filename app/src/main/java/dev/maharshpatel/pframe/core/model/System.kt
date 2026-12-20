@@ -1,5 +1,7 @@
 package dev.maharshpatel.pframe.core.model
 
+import kotlinx.serialization.Serializable
+
 /** Whether root (`su`) can be used (BOOT-6, F11). */
 enum class RootStatus {
     /** Not probed yet. */
@@ -44,6 +46,26 @@ sealed interface RootCommand {
 
     /** Exempt PFrame from Doze so alarms and network are not deferred. */
     data object WhitelistDoze : RootCommand
+}
+
+/**
+ * Whether PFrame acts as a dedicated frame (kiosk): start on boot, come back on top, restart
+ * after a crash, lock to landscape, may be the Home app. Phones and tablets leave it off.
+ */
+@Serializable
+enum class FrameMode {
+    /** On when root is granted (the frame), off otherwise. */
+    Auto,
+
+    /** Always on. */
+    On,
+
+    /** Always off. */
+    Off,
+    ;
+
+    /** True if frame mode applies with root status [root]. */
+    fun isActive(root: RootStatus): Boolean = this == On || (this == Auto && root == RootStatus.Granted)
 }
 
 /** What the screen is doing (F12). */

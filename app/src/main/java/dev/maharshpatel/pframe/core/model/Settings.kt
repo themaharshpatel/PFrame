@@ -222,6 +222,8 @@ data class Settings(
      * @property previousHome flattened `ComponentName` of the Home app before PFrame, or null.
      * @property cacheMb image disk cache size in MB, [SettingsLimits.CACHE_MB].
      * @property setupHintShown the "swipe down for settings" hint was dismissed.
+     * @property frameMode dedicated frame (kiosk) behaviour; see
+     *   [dev.maharshpatel.pframe.core.contracts.DeviceMode].
      */
     @Serializable
     data class System(
@@ -232,6 +234,7 @@ data class Settings(
         val previousHome: String? = null,
         val cacheMb: Int = 500,
         val setupHintShown: Boolean = false,
+        val frameMode: FrameMode = FrameMode.Auto,
     )
 }
 

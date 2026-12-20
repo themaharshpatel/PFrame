@@ -10,11 +10,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
 import dev.maharshpatel.pframe.core.model.PickerMode
 import dev.maharshpatel.pframe.core.model.Settings
+import dev.maharshpatel.pframe.core.ui.PHONE_LANDSCAPE_QUALIFIERS
+import dev.maharshpatel.pframe.core.ui.PHONE_QUALIFIERS
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The navigation shell: every route shows the screen tagged `screen:<route>` (placeholder or
@@ -23,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
  * freely (CONTRACT_REQUESTS 2026-12-20 · F07).
  */
 @RunWith(RobolectricTestRunner::class)
-class AppShellTest {
+open class AppShellTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
@@ -96,3 +99,11 @@ class AppShellTest {
         assertEquals(null, NavControllerNavigator.decode("not json"))
     }
 }
+
+/** The same shell on a phone held upright (phones and tablets, 2026-12-20). */
+@Config(qualifiers = PHONE_QUALIFIERS)
+class AppShellPhoneTest : AppShellTest()
+
+/** The same shell on a phone on its side. */
+@Config(qualifiers = PHONE_LANDSCAPE_QUALIFIERS)
+class AppShellPhoneLandscapeTest : AppShellTest()

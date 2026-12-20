@@ -17,6 +17,13 @@ requirement.
 
 As of 2026-12-19.
 
+**Phones and tablets (2026-12-20):** PFrame now also runs on phones and tablets (any
+rotation, 64-bit, targetSdk 37). Kiosk behaviour (boot start, watchdog, crash restart, Home
+app, root screen off, landscape lock) runs only in "Dedicated frame mode", which is on with
+root, so the frame behaves as before. Layout and type follow `core.ui.LocalWindowSize`. See
+`docs/DECISIONS.md` "Phones and tablets" and F00 sections 1, 4, 5, 6 and 8; the specs below
+still describe the frame unless they say otherwise.
+
 ## 1. Feature specs
 
 | ID | Spec | Wave | Needs merged first | Owns (packages) | Product requirements |
