@@ -213,4 +213,17 @@
     <string name="settings_log_path">Copied: %1$s</string>
     <string name="settings_log_loading">Loading…</string>
     <string name="settings_log_empty">The log is empty</string>
+    <!-- Phones and tablets (2026-12-20) -->
+    <string name="settings_frame_mode">Dedicated frame mode</string>
+    <string name="settings_frame_mode_auto">Auto</string>
+    <string name="settings_frame_mode_on">On</string>
+    <string name="settings_frame_mode_active">Active now: starts on boot, stays on top, landscape</string>
+    <string name="settings_frame_mode_inactive">Not active now: PFrame works like a normal app</string>
+    <string name="settings_frame_mode_auto_hint">Auto turns it on when root is granted</string>
+    <string name="settings_exact_timing">Exact timing</string>
+    <string name="settings_exact_allowed">Allowed</string>
+    <string name="settings_exact_not_allowed">Not allowed: active hours and the midnight refresh may run a few minutes late</string>
+    <string name="settings_exact_allow">Allow</string>
+    <string name="settings_file_hint_picker">You choose where to save the file</string>
+    <string name="settings_exported_document">Settings saved</string>
 </resources>

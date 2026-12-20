@@ -67,4 +67,18 @@ object StoreModule {
             appVersion = BuildConfig.VERSION_NAME,
         )
     }
+
+    /**
+     * Creates the [SettingsDocuments] used by settings and setup for export and import through
+     * the system file picker on Android 11+ (phones and tablets, 2026-12-20).
+     *
+     * @param context application context.
+     * @param repository the settings repository.
+     * @param dispatchers stream I/O runs on `io`.
+     */
+    fun createSettingsDocuments(
+        context: Context,
+        repository: SettingsRepository,
+        dispatchers: DispatcherProvider,
+    ): SettingsDocuments = AndroidSettingsDocuments(context.applicationContext, repository, dispatchers)
 }

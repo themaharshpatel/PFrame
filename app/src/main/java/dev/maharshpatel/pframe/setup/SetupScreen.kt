@@ -1,6 +1,7 @@
 package dev.maharshpatel.pframe.setup
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,7 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -36,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,8 +65,11 @@ import dev.maharshpatel.pframe.core.contracts.Navigator
 import dev.maharshpatel.pframe.core.model.ServerInfo
 import dev.maharshpatel.pframe.core.model.SemVer
 import dev.maharshpatel.pframe.core.model.Settings
+import dev.maharshpatel.pframe.core.store.SettingsDocuments
 import dev.maharshpatel.pframe.core.store.SettingsFiles
-import dev.maharshpatel.pframe.core.ui.FramePreview
+import dev.maharshpatel.pframe.core.store.StoreModule
+import dev.maharshpatel.pframe.core.ui.LocalWindowSize
+import dev.maharshpatel.pframe.core.ui.AllScreensPreview
 import dev.maharshpatel.pframe.core.ui.PFrameColors
 import dev.maharshpatel.pframe.core.ui.PFrameTheme
 import dev.maharshpatel.pframe.pickers.SourcesPanel
@@ -83,6 +89,9 @@ private val NEEDED_PERMISSIONS = listOf("user.read", "album.read", "person.read"
 @Composable
 fun SetupScreen(container: AppContainer, navigator: Navigator) {
     val context = LocalContext.current.applicationContext
+    val documents = remember(container) {
+        StoreModule.createSettingsDocuments(context, container.settingsRepository, container.dispatchers)
+    }
     val viewModel: SetupViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
@@ -94,6 +103,7 @@ fun SetupScreen(container: AppContainer, navigator: Navigator) {
                     handle = createSavedStateHandle(),
                     appScope = container.appScope,
                     importFile = SettingsFiles::defaultFile,
+                    documents = documents,
                 )
             }
         },
@@ -109,6 +119,42 @@ fun SetupScreen(container: AppContainer, navigator: Navigator) {
             permissionLauncher.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
         }
     }
+    val openDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        viewModel.onDocumentPicked(uri?.toString())
+    }
+    LaunchedEffect(state.pickDocument) {
+        if (state.pickDocument) {
+            viewModel.onDocumentPickerOpened()
+            // The picker is outside PFrame: tell F11's watchdog first.
+            container.watchdog.exitOnPurpose()
+            try {
+                openDocument.launch(SettingsDocuments.OPEN_MIME_TYPES)
+            } catch (_: ActivityNotFoundException) {
+                viewModel.onDocumentPicked(null)
+            }
+        }
+    }
+    SetupContent(
+        state = state,
+        viewModel = viewModel,
+        usePicker = documents.usePicker,
+        photosPanel = { SourcesPanel(container, navigator, state.photos, viewModel::onPhotosChange) },
+        locationPicker = { modifier -> LocationPicker(container, modifier, viewModel::onPlaceSaved) },
+    )
+}
+
+/**
+ * Setup's layout without the container, for tests and previews: the step frame, the current
+ * step and the import dialog. [photosPanel] and [locationPicker] are F10's and F07's parts.
+ */
+@Composable
+internal fun SetupContent(
+    state: SetupUiState,
+    viewModel: SetupViewModel,
+    usePicker: Boolean,
+    photosPanel: @Composable () -> Unit,
+    locationPicker: @Composable (Modifier) -> Unit,
+) {
     BackHandler(enabled = state.step.previous != null) { viewModel.back() }
 
     SetupFrame(
@@ -119,18 +165,18 @@ fun SetupScreen(container: AppContainer, navigator: Navigator) {
         onSkipLocation = viewModel::finish,
     ) {
         when (state.step) {
-            SetupStep.Welcome -> WelcomeStep(state, viewModel::importSettings)
+            SetupStep.Welcome -> WelcomeStep(state, usePicker, viewModel::importSettings)
             SetupStep.Server -> ServerStep(state, viewModel::onUrlChange, viewModel::next)
             SetupStep.Headers -> HeadersStep(state, viewModel)
             SetupStep.Key -> KeyStep(state, viewModel::onApiKeyChange, viewModel::testConnection)
             SetupStep.Photos -> ScrollingStep {
                 StepText(stringResource(R.string.setup_photos_intro))
-                SourcesPanel(container, navigator, state.photos, viewModel::onPhotosChange)
+                photosPanel()
             }
             SetupStep.Location -> Column(Modifier.fillMaxSize()) {
                 StepText(stringResource(R.string.setup_location_intro))
                 state.placeName?.let { StepText(stringResource(R.string.setup_location_saved, it)) }
-                LocationPicker(container, Modifier.weight(1f).fillMaxWidth(), viewModel::onPlaceSaved)
+                locationPicker(Modifier.weight(1f).fillMaxWidth())
             }
         }
     }
@@ -153,12 +199,13 @@ private fun SetupFrame(
     onSkipLocation: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val compact = LocalWindowSize.current.isCompact
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .imePadding()
-            .padding(horizontal = 32.dp, vertical = 16.dp),
+            .safeDrawingPadding()
+            .padding(horizontal = if (compact) 16.dp else 32.dp, vertical = 16.dp),
     ) {
         Text(
             stringResource(R.string.setup_step_of, state.step.number, SetupStep.COUNT),
@@ -176,7 +223,7 @@ private fun SetupFrame(
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (state.step == SetupStep.Welcome && state.reconfigure) {
@@ -191,13 +238,13 @@ private fun SetupFrame(
             if (state.step.previous != null) {
                 OutlinedButton(
                     onClick = onBack,
-                    modifier = Modifier.height(56.dp).widthIn(min = 120.dp).testTag(SetupTags.BACK),
+                    modifier = Modifier.height(56.dp).widthIn(min = if (compact) 96.dp else 120.dp).testTag(SetupTags.BACK),
                 ) { Text(stringResource(R.string.setup_back)) }
             }
             Button(
                 onClick = onNext,
                 enabled = state.canGoNext,
-                modifier = Modifier.height(56.dp).widthIn(min = 120.dp).testTag(SetupTags.NEXT),
+                modifier = Modifier.height(56.dp).widthIn(min = if (compact) 96.dp else 120.dp).testTag(SetupTags.NEXT),
             ) {
                 Text(stringResource(nextLabel(state)))
             }
@@ -209,6 +256,26 @@ private fun nextLabel(state: SetupUiState): Int = when {
     state.step == SetupStep.Location -> R.string.setup_finish
     state.step == SetupStep.Headers && state.headers.isEmpty() -> R.string.setup_skip
     else -> R.string.setup_next
+}
+
+/**
+ * [content] side by side (Medium and Expanded, as on the frame), or stacked in one column
+ * below Medium width (phones).
+ */
+@Composable
+private fun AdaptiveRow(content: @Composable AdaptiveScope.() -> Unit) {
+    if (LocalWindowSize.current.isCompact) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { AdaptiveScope(null).content() }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            AdaptiveScope(this).content()
+        }
+    }
+}
+
+/** Scope of [AdaptiveRow]; [weight] works only in the row form. */
+private class AdaptiveScope(private val row: RowScope?) {
+    fun Modifier.weight(weight: Float): Modifier = row?.run { this@weight.weight(weight) } ?: this
 }
 
 @Composable
@@ -228,7 +295,7 @@ private fun StepText(text: String, color: Color = MaterialTheme.colorScheme.onSu
 // ---- Step 1 ----
 
 @Composable
-private fun WelcomeStep(state: SetupUiState, onImport: () -> Unit) {
+private fun WelcomeStep(state: SetupUiState, usePicker: Boolean, onImport: () -> Unit) {
     ScrollingStep {
         StepText(stringResource(R.string.setup_welcome_intro))
         StepText("• " + stringResource(R.string.setup_welcome_need_url))
@@ -247,15 +314,12 @@ private fun WelcomeStep(state: SetupUiState, onImport: () -> Unit) {
         )
         StepText("• " + stringResource(R.string.setup_welcome_need_headers))
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            OutlinedButton(onClick = onImport, modifier = Modifier.heightIn(min = 56.dp)) {
+        val hint = stringResource(if (usePicker) R.string.setup_import_hint_picker else R.string.setup_import_hint, SettingsFiles.FILE_NAME)
+        AdaptiveRow {
+            OutlinedButton(onClick = onImport, modifier = Modifier.heightIn(min = 56.dp).testTag(SetupTags.IMPORT)) {
                 Text(stringResource(R.string.setup_import))
             }
-            Text(
-                stringResource(R.string.setup_import_hint, SettingsFiles.FILE_NAME),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         state.message?.let { StepText(it.resolve(), MaterialTheme.colorScheme.onSurfaceVariant) }
     }
@@ -331,8 +395,9 @@ private fun HeadersStep(state: SetupUiState, viewModel: SetupViewModel) {
 @Composable
 private fun KeyStep(state: SetupUiState, onKeyChange: (String) -> Unit, onTest: () -> Unit) {
     var showKey by rememberSaveable { mutableStateOf(false) }
+    val compact = LocalWindowSize.current.isCompact
     ScrollingStep {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        AdaptiveRow {
             OutlinedTextField(
                 value = state.apiKey,
                 onValueChange = onKeyChange,
@@ -342,7 +407,7 @@ private fun KeyStep(state: SetupUiState, onKeyChange: (String) -> Unit, onTest: 
                 trailingIcon = { ShowToggle(showKey) { showKey = !showKey } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onDone = { onTest() }),
-                modifier = Modifier.weight(1f).testTag(SetupTags.API_KEY),
+                modifier = (if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f)).testTag(SetupTags.API_KEY),
             )
             Button(
                 onClick = onTest,
@@ -395,7 +460,7 @@ private fun CheckRow(line: CheckLine) {
     }
 }
 
-@FramePreview
+@AllScreensPreview
 @Composable
 private fun KeyStepPreview() {
     val state = SetupUiState(

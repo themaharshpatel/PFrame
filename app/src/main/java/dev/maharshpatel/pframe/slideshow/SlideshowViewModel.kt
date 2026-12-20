@@ -93,6 +93,9 @@ class SlideshowViewModel(
     private var nextKey = 0L
     private val failedOnce = mutableSetOf<String>()
 
+    @Volatile
+    private var portraitWindow = false
+
     /** The screen state. */
     val state: StateFlow<SlideshowUiState> = combine(
         inner,
@@ -116,6 +119,15 @@ class SlideshowViewModel(
     fun onStart() {
         if (loopJob?.isActive != true) loopJob = viewModelScope.launch { runLoop() }
         if (recoveryJob?.isActive != true) recoveryJob = viewModelScope.launch { watchOffline() }
+    }
+
+    /**
+     * The window is portrait (a phone or tablet held upright). Split view (SLD-6) is for
+     * landscape windows: upright, a portrait photo fills the screen better alone. The frame
+     * is always landscape. Applies from the next photo; the one on screen stays.
+     */
+    fun onWindow(portrait: Boolean) {
+        portraitWindow = portrait
     }
 
     /** Stops the loop (Home pressed, screen off, settings opened). */
@@ -301,7 +313,9 @@ class SlideshowViewModel(
     private suspend fun buildFrame(ref: PhotoRef, photo: LoadedPhoto): Frame {
         val first = SlidePhoto(ref, photo)
         val single = Frame.Single(first, nextKey++)
-        if (!settingsRepository.settings.value.slideshow.splitPortraits || !photo.isPortrait) return single
+        if (!settingsRepository.settings.value.slideshow.splitPortraits || !photo.isPortrait || portraitWindow) {
+            return single
+        }
         val candidate = pool.peekNext(SPLIT_LOOKAHEAD)
             .firstOrNull { it.id != ref.id && it.isPortraitBySize && !showsHiddenPerson(it) }
             ?: return single

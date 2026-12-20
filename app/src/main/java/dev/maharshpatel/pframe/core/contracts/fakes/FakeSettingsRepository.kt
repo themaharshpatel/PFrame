@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * In-memory [SettingsRepository]. Export writes plain JSON; import reads it back without
@@ -49,6 +51,23 @@ class FakeSettingsRepository(initial: Settings = Settings()) : SettingsRepositor
     /** Reads JSON written by [exportTo]; `server.isConfigured` is false in the result. */
     override suspend fun importFrom(file: File): Outcome<Settings> {
         val parsed = JSON.decodeFromString(Settings.serializer(), file.readText())
+        return Outcome.Ok(parsed.copy(server = parsed.server.copy(isConfigured = false)))
+    }
+
+    /** Writes the same JSON as [exportTo] with a file to [out]. */
+    override suspend fun exportTo(out: OutputStream, includeSecrets: Boolean): Outcome<Unit> {
+        val s = state.value
+        val data = if (includeSecrets) s else s.copy(
+            server = s.server.copy(apiKey = "", headers = s.server.headers.map { it.copy(value = "") }),
+        )
+        out.write(JSON.encodeToString(Settings.serializer(), data).toByteArray())
+        out.flush()
+        return Outcome.Ok(Unit)
+    }
+
+    /** Reads JSON written by [exportTo] from [input]; `server.isConfigured` is false in the result. */
+    override suspend fun importFrom(input: InputStream): Outcome<Settings> {
+        val parsed = JSON.decodeFromString(Settings.serializer(), input.readBytes().decodeToString())
         return Outcome.Ok(parsed.copy(server = parsed.server.copy(isConfigured = false)))
     }
 

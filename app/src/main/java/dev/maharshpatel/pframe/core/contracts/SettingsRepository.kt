@@ -2,8 +2,11 @@ package dev.maharshpatel.pframe.core.contracts
 
 import dev.maharshpatel.pframe.core.model.Outcome
 import dev.maharshpatel.pframe.core.model.Settings
+import dev.maharshpatel.pframe.core.model.Failure
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * Stores and publishes [Settings] (implemented by F01 in `core.store`).
@@ -41,6 +44,23 @@ interface SettingsRepository {
      * are empty and `server.isConfigured` is false in the result.
      */
     suspend fun importFrom(file: File): Outcome<Settings>
+
+    /**
+     * Writes all settings as JSON to [out], for a document the owner picked with the system
+     * file picker (Android 11+, phones and tablets 2026-12-20). Needs no storage permission.
+     * The caller opens and closes [out]; this only writes and flushes it.
+     *
+     * @param includeSecrets also write the API key and header values in plain text.
+     */
+    suspend fun exportTo(out: OutputStream, includeSecrets: Boolean = false): Outcome<Unit> =
+        Outcome.Err(Failure.Unknown(UnsupportedOperationException("stream export")))
+
+    /**
+     * Reads and validates settings from [input] like [importFrom] with a file. The caller
+     * opens and closes [input].
+     */
+    suspend fun importFrom(input: InputStream): Outcome<Settings> =
+        Outcome.Err(Failure.Unknown(UnsupportedOperationException("stream import")))
 }
 
 /**

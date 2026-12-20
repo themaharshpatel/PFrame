@@ -1,10 +1,12 @@
 package dev.maharshpatel.pframe.settings
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -60,6 +62,7 @@ import dev.maharshpatel.pframe.core.model.Brightness
 import dev.maharshpatel.pframe.core.model.Corner
 import dev.maharshpatel.pframe.core.model.DateFilter
 import dev.maharshpatel.pframe.core.model.FitMode
+import dev.maharshpatel.pframe.core.model.FrameMode
 import dev.maharshpatel.pframe.core.model.HeaderPair
 import dev.maharshpatel.pframe.core.model.InactiveMode
 import dev.maharshpatel.pframe.core.model.OverlayStyle
@@ -74,6 +77,7 @@ import dev.maharshpatel.pframe.core.model.TextSize
 import dev.maharshpatel.pframe.core.model.Transition
 import dev.maharshpatel.pframe.core.model.Units
 import dev.maharshpatel.pframe.core.model.WeatherNow
+import dev.maharshpatel.pframe.core.ui.LocalWindowSize
 import dev.maharshpatel.pframe.overlays.OverlayDetails
 import dev.maharshpatel.pframe.overlays.OverlayLayer
 import dev.maharshpatel.pframe.overlays.OverlayPhoto
@@ -102,6 +106,7 @@ internal class GroupContext(
     val deviceId: String,
     val isDebug: Boolean,
     val settingsFilePath: String,
+    val usePicker: Boolean,
     val onOpenLocation: () -> Unit,
     val onViewLog: () -> Unit,
     val onExit: () -> Unit,
@@ -206,7 +211,7 @@ private fun HeaderEditor(headers: List<HeaderPair>, onChange: (List<HeaderPair>)
             val error = SettingsDraft.headerError(header)
             val nameError = error?.takeIf { header.name.isBlank() || SettingsDraft.headerError(header.copy(value = "x")) != null }
             val valueError = error?.takeIf { it != nameError }
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val name: @Composable (Modifier) -> Unit = { m ->
                 OutlinedTextField(
                     value = header.name,
                     onValueChange = { v -> onChange(headers.toMutableList().also { it[i] = header.copy(name = v) }) },
@@ -214,19 +219,37 @@ private fun HeaderEditor(headers: List<HeaderPair>, onChange: (List<HeaderPair>)
                     label = { Text(stringResource(R.string.settings_header_name)) },
                     isError = nameError != null,
                     supportingText = nameError?.let { { Text(validationText(it)) } },
-                    modifier = Modifier.weight(1f),
+                    modifier = m,
                 )
+            }
+            val value: @Composable (Modifier) -> Unit = { m ->
                 SecretField(
                     value = header.value,
                     onValueChange = { v -> onChange(headers.toMutableList().also { it[i] = header.copy(value = v) }) },
                     label = stringResource(R.string.settings_header_value),
                     error = valueError?.let { validationText(it) },
-                    modifier = Modifier.weight(1f),
+                    modifier = m,
                 )
+            }
+            val delete: @Composable (Modifier) -> Unit = { m ->
                 TextButton(
                     onClick = { onChange(headers.toMutableList().also { it.removeAt(i) }) },
-                    modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp),
+                    modifier = m.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.settings_header_delete)) }
+            }
+            if (LocalWindowSize.current.isCompact) {
+                // One column on phones: the fields get the full width.
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    name(Modifier.fillMaxWidth())
+                    value(Modifier.fillMaxWidth())
+                    delete(Modifier)
+                }
+            } else {
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    name(Modifier.weight(1f))
+                    value(Modifier.weight(1f))
+                    delete(Modifier.padding(top = 8.dp))
+                }
             }
         }
         OutlinedButton(onClick = { onChange(headers + HeaderPair("", "")) }) {
@@ -421,8 +444,8 @@ private fun DateRangeRow(filter: DateFilter, onChange: (DateFilter) -> Unit) {
                     Text(stringResource(R.string.settings_days), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
-            is DateFilter.Between -> Row(
-                verticalAlignment = Alignment.CenterVertically,
+            is DateFilter.Between -> FlowRow(
+                itemVerticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.padding(top = 8.dp),
             ) {
@@ -841,6 +864,23 @@ private fun ScheduleGroup(ctx: GroupContext) {
             }
         }
     })
+    // Android 12+ may deny exact alarms (phones and tablets, 2026-12-20).
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val allowed = ctx.state.exactAlarmsAllowed
+        SettingRow(
+            "exact_timing",
+            stringResource(R.string.settings_exact_timing),
+            hint = stringResource(if (allowed) R.string.settings_exact_allowed else R.string.settings_exact_not_allowed),
+            trailing = {
+                if (!allowed) {
+                    Gap(16)
+                    OutlinedButton(onClick = vm::openExactAlarmSettings, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.settings_exact_allow))
+                    }
+                }
+            },
+        )
+    }
 }
 
 private enum class BrightnessKind {
@@ -871,14 +911,7 @@ private fun nextChangeText(schedule: Settings.Schedule, now: ZonedDateTime): Str
 @Composable
 private fun DayRow(name: String, window: ActiveWindow?, onChange: (ActiveWindow?) -> Unit) {
     var editing by remember { mutableStateOf<Boolean?>(null) } // true = start, false = end
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(180.dp))
-        Switch(
-            checked = window != null,
-            onCheckedChange = { on -> onChange(if (on) DEFAULT_WINDOW else null) },
-            modifier = Modifier.semantics { contentDescription = name },
-        )
-        Gap(16)
+    val times: @Composable () -> Unit = {
         if (window != null) {
             OutlinedButton(onClick = { editing = true }) { Text(SettingsFormat.time(window.start)) }
             Text("  –  ", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -886,6 +919,28 @@ private fun DayRow(name: String, window: ActiveWindow?, onChange: (ActiveWindow?
         } else {
             Hint(stringResource(R.string.settings_day_off))
         }
+    }
+    val compact = LocalWindowSize.current.isCompact
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Text(
+            name,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = if (compact) Modifier.weight(1f) else Modifier.width(180.dp),
+        )
+        Switch(
+            checked = window != null,
+            onCheckedChange = { on -> onChange(if (on) DEFAULT_WINDOW else null) },
+            modifier = Modifier.semantics { contentDescription = name },
+        )
+        if (!compact) {
+            Gap(16)
+            times()
+        }
+    }
+    if (compact && window != null) {
+        // Phones: the times go on their own line under the day.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) { times() }
     }
     val start = editing
     if (start != null && window != null) {
@@ -910,6 +965,107 @@ private fun DayRow(name: String, window: ActiveWindow?, onChange: (ActiveWindow?
 
 @Composable
 private fun SystemGroup(ctx: GroupContext) {
+    val vm = ctx.vm
+    val state = ctx.state
+    val sys = state.draft.system
+    FrameModeRow(sys.frameMode, state.frameModeActive, vm::setFrameMode)
+    // Kiosk rows only in frame mode (phones and tablets, 2026-12-20).
+    if (state.frameModeActive) KioskRows(ctx)
+    // Root rows only with root, except Grant when the owner turned frame mode On.
+    if (state.rootStatus == RootStatus.Granted || sys.frameMode == FrameMode.On) {
+        SettingRow(
+            "root_status",
+            stringResource(R.string.settings_root),
+            hint = stringResource(SystemStatus.rootText(state.rootStatus)) + rootHint(state.rootStatus),
+            trailing = {
+                if (state.rootProbing) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                if (state.rootStatus != RootStatus.Granted) {
+                    Gap(8)
+                    OutlinedButton(onClick = vm::grantRoot, enabled = !state.rootProbing) { Text(stringResource(R.string.settings_root_grant)) }
+                }
+            },
+        )
+    }
+    val cacheSteps = SettingsCatalog.CACHE_STEPS
+    val cacheIndex = SettingsCatalog.nearestStep(cacheSteps, sys.cacheMb)
+    SliderRow(
+        "cache_size",
+        stringResource(R.string.settings_cache_size),
+        valueText = SettingsFormat.megabytes(cacheSteps[cacheIndex]),
+        value = cacheIndex.toFloat(),
+        range = 0f..(cacheSteps.size - 1).toFloat(),
+        steps = cacheSteps.size - 2,
+        hint = stringResource(
+            R.string.settings_cache_hint,
+            state.cacheBytes?.let { SettingsFormat.bytes(it) } ?: stringResource(R.string.settings_unknown),
+        ),
+        onChange = { v -> vm.edit { it.copy(system = it.system.copy(cacheMb = cacheSteps[v.roundToInt()])) } },
+    )
+    ButtonRow(
+        "clear_cache",
+        stringResource(R.string.settings_clear_cache),
+        buttonText = stringResource(R.string.settings_clear_cache),
+        hint = if (state.message == SystemMessage.CacheCleared) stringResource(R.string.settings_cache_cleared) else null,
+        onClick = vm::clearCache,
+    )
+    ButtonRow("open_android_settings", stringResource(R.string.settings_open_android), stringResource(R.string.settings_open), vm::openAndroidSettings)
+    if (state.frameModeActive || state.isHome) {
+        ButtonRow("open_home_chooser", stringResource(R.string.settings_open_home_chooser), stringResource(R.string.settings_open), vm::openHomeChooser)
+    }
+    val fileHint = fileMessage(state.message)
+    ButtonRow(
+        "export_settings",
+        stringResource(R.string.settings_export),
+        buttonText = stringResource(R.string.settings_export_button),
+        hint = if (ctx.usePicker) {
+            stringResource(R.string.settings_file_hint_picker)
+        } else {
+            stringResource(R.string.settings_file_hint, ctx.settingsFilePath)
+        },
+        onClick = { vm.showExportDialog(true) },
+    )
+    ButtonRow(
+        "import_settings",
+        stringResource(R.string.settings_import),
+        buttonText = stringResource(R.string.settings_import_button),
+        hint = fileHint,
+        onClick = vm::import,
+    )
+    ButtonRow("view_log", stringResource(R.string.settings_view_log), stringResource(R.string.settings_open), ctx.onViewLog)
+    if (ctx.isDebug) {
+        ButtonRow("test_crash", stringResource(R.string.settings_test_crash), stringResource(R.string.settings_test_crash_button), vm::testCrash,
+            hint = stringResource(R.string.settings_test_crash_hint))
+    }
+    ButtonRow(
+        "exit",
+        stringResource(R.string.settings_exit),
+        buttonText = stringResource(R.string.settings_exit_button),
+        hint = if (state.message == SystemMessage.ExitWhileHome) stringResource(R.string.settings_exit_home) else null,
+        onClick = ctx.onExit,
+    )
+}
+
+/** "Dedicated frame mode": Auto, On, Off, with whether it is active now. */
+@Composable
+private fun FrameModeRow(mode: FrameMode, active: Boolean, onSelect: (FrameMode) -> Unit) {
+    val status = stringResource(if (active) R.string.settings_frame_mode_active else R.string.settings_frame_mode_inactive)
+    ChoiceRow(
+        "frame_mode",
+        stringResource(R.string.settings_frame_mode),
+        options = listOf(
+            FrameMode.Auto to stringResource(R.string.settings_frame_mode_auto),
+            FrameMode.On to stringResource(R.string.settings_frame_mode_on),
+            FrameMode.Off to stringResource(R.string.settings_off),
+        ),
+        selected = mode,
+        onSelect = onSelect,
+        hint = if (mode == FrameMode.Auto) status + " · " + stringResource(R.string.settings_frame_mode_auto_hint) else status,
+    )
+}
+
+/** Start on boot, autostart, boot delay, restart after crash, Use as Home: frame mode only. */
+@Composable
+private fun KioskRows(ctx: GroupContext) {
     val vm = ctx.vm
     val state = ctx.state
     val sys = state.draft.system
@@ -961,69 +1117,6 @@ private fun SystemGroup(ctx: GroupContext) {
             if (m.chooserOpened) Hint(stringResource(SystemStatus.chooserHintText))
         }
     })
-    SettingRow(
-        "root_status",
-        stringResource(R.string.settings_root),
-        hint = stringResource(SystemStatus.rootText(state.rootStatus)) + rootHint(state.rootStatus),
-        trailing = {
-            if (state.rootProbing) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-            if (state.rootStatus != RootStatus.Granted) {
-                Gap(8)
-                OutlinedButton(onClick = vm::grantRoot, enabled = !state.rootProbing) { Text(stringResource(R.string.settings_root_grant)) }
-            }
-        },
-    )
-    val cacheSteps = SettingsCatalog.CACHE_STEPS
-    val cacheIndex = SettingsCatalog.nearestStep(cacheSteps, sys.cacheMb)
-    SliderRow(
-        "cache_size",
-        stringResource(R.string.settings_cache_size),
-        valueText = SettingsFormat.megabytes(cacheSteps[cacheIndex]),
-        value = cacheIndex.toFloat(),
-        range = 0f..(cacheSteps.size - 1).toFloat(),
-        steps = cacheSteps.size - 2,
-        hint = stringResource(
-            R.string.settings_cache_hint,
-            state.cacheBytes?.let { SettingsFormat.bytes(it) } ?: stringResource(R.string.settings_unknown),
-        ),
-        onChange = { v -> vm.edit { it.copy(system = it.system.copy(cacheMb = cacheSteps[v.roundToInt()])) } },
-    )
-    ButtonRow(
-        "clear_cache",
-        stringResource(R.string.settings_clear_cache),
-        buttonText = stringResource(R.string.settings_clear_cache),
-        hint = if (state.message == SystemMessage.CacheCleared) stringResource(R.string.settings_cache_cleared) else null,
-        onClick = vm::clearCache,
-    )
-    ButtonRow("open_android_settings", stringResource(R.string.settings_open_android), stringResource(R.string.settings_open), vm::openAndroidSettings)
-    ButtonRow("open_home_chooser", stringResource(R.string.settings_open_home_chooser), stringResource(R.string.settings_open), vm::openHomeChooser)
-    val fileHint = fileMessage(state.message)
-    ButtonRow(
-        "export_settings",
-        stringResource(R.string.settings_export),
-        buttonText = stringResource(R.string.settings_export_button),
-        hint = stringResource(R.string.settings_file_hint, ctx.settingsFilePath),
-        onClick = { vm.showExportDialog(true) },
-    )
-    ButtonRow(
-        "import_settings",
-        stringResource(R.string.settings_import),
-        buttonText = stringResource(R.string.settings_import_button),
-        hint = fileHint,
-        onClick = vm::import,
-    )
-    ButtonRow("view_log", stringResource(R.string.settings_view_log), stringResource(R.string.settings_open), ctx.onViewLog)
-    if (ctx.isDebug) {
-        ButtonRow("test_crash", stringResource(R.string.settings_test_crash), stringResource(R.string.settings_test_crash_button), vm::testCrash,
-            hint = stringResource(R.string.settings_test_crash_hint))
-    }
-    ButtonRow(
-        "exit",
-        stringResource(R.string.settings_exit),
-        buttonText = stringResource(R.string.settings_exit_button),
-        hint = if (state.message == SystemMessage.ExitWhileHome) stringResource(R.string.settings_exit_home) else null,
-        onClick = ctx.onExit,
-    )
 }
 
 @Composable
@@ -1036,8 +1129,9 @@ private fun rootHint(status: RootStatus): String = when (status) {
 @Composable
 private fun fileMessage(message: SystemMessage?): String? = when (message) {
     is SystemMessage.Exported -> stringResource(R.string.settings_exported, message.path)
+    SystemMessage.ExportedDocument -> stringResource(R.string.settings_exported_document)
     SystemMessage.Imported -> stringResource(R.string.settings_imported)
-    is SystemMessage.FileFailed -> if (message.failure == dev.maharshpatel.pframe.core.model.Failure.NotFound) {
+    is SystemMessage.FileFailed -> if (message.failure == dev.maharshpatel.pframe.core.model.Failure.NotFound && message.path.isNotEmpty()) {
         stringResource(R.string.settings_file_missing, message.path)
     } else {
         stringResource(R.string.settings_file_failed, validationText(message.failure))

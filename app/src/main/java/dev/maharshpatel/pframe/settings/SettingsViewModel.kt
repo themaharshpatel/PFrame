@@ -3,6 +3,7 @@ package dev.maharshpatel.pframe.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.maharshpatel.pframe.core.contracts.AppWatchdog
+import dev.maharshpatel.pframe.core.contracts.DeviceMode
 import dev.maharshpatel.pframe.core.contracts.DispatcherProvider
 import dev.maharshpatel.pframe.core.contracts.HomeRole
 import dev.maharshpatel.pframe.core.contracts.ImageService
@@ -13,12 +14,14 @@ import dev.maharshpatel.pframe.core.contracts.SettingsRepository
 import dev.maharshpatel.pframe.core.log.Log
 import dev.maharshpatel.pframe.core.model.Brightness
 import dev.maharshpatel.pframe.core.model.Failure
+import dev.maharshpatel.pframe.core.model.FrameMode
 import dev.maharshpatel.pframe.core.model.Outcome
 import dev.maharshpatel.pframe.core.model.PoolState
 import dev.maharshpatel.pframe.core.model.RootStatus
 import dev.maharshpatel.pframe.core.model.SemVer
 import dev.maharshpatel.pframe.core.model.ServerInfo
 import dev.maharshpatel.pframe.core.model.Settings
+import dev.maharshpatel.pframe.core.store.SettingsDocuments
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -68,15 +71,24 @@ sealed interface FileAction {
     data object Import : FileAction
 }
 
+/**
+ * A system file picker the screen should open (Android 11+, [SettingsDocuments.usePicker]):
+ * "create document" for [FileAction.Export], "open document" for [FileAction.Import].
+ */
+data class DocumentRequest(val action: FileAction)
+
 /** One-line result messages of the System group's actions. */
 sealed interface SystemMessage {
     /** Settings written to [path]. */
     data class Exported(val path: String) : SystemMessage
 
+    /** Settings written to the document the owner picked (Android 11+). */
+    data object ExportedDocument : SystemMessage
+
     /** Imported settings applied. */
     data object Imported : SystemMessage
 
-    /** Export or import failed with [failure]. */
+    /** Export or import failed with [failure]; [path] is empty for a picked document. */
     data class FileFailed(val failure: Failure, val path: String) : SystemMessage
 
     /** The storage permission was refused. */
@@ -105,6 +117,7 @@ enum class SettingsEvent {
  * Everything the settings screen shows.
  *
  * @property group group shown in the right pane.
+ * @property groupOpen below Medium width (one column): [group]'s page is open, not the list.
  * @property draft the settings being edited (F09 section 2).
  * @property saved the stored settings, for values other screens change (place, Home app).
  * @property test Test connection lines of the Server group.
@@ -122,9 +135,13 @@ enum class SettingsEvent {
  * @property pendingImport imported settings waiting for the owner's confirmation.
  * @property storagePrompt a file action waiting for the storage permission prompt.
  * @property pool photo pool state line.
+ * @property frameModeActive `DeviceMode.frameModeActive`: kiosk rows are shown.
+ * @property exactAlarmsAllowed `DeviceMode.exactAlarmsAllowed`, for the Exact timing row.
+ * @property documentRequest a system file picker to open now (Android 11+).
  */
 data class SettingsUiState(
     val group: SettingsGroup = SettingsGroup.Server,
+    val groupOpen: Boolean = false,
     val draft: Settings = Settings(),
     val saved: Settings = Settings(),
     val test: TestState = TestState.Idle,
@@ -142,6 +159,9 @@ data class SettingsUiState(
     val pendingImport: Settings? = null,
     val storagePrompt: FileAction? = null,
     val pool: PoolState = PoolState.Empty,
+    val frameModeActive: Boolean = true,
+    val exactAlarmsAllowed: Boolean = true,
+    val documentRequest: DocumentRequest? = null,
 )
 
 /**
@@ -152,6 +172,8 @@ data class SettingsUiState(
  * @param photoPool the photo pool, created on first use: its state is collected only once the
  *   Photos group is shown, so opening settings does not start the pool by itself.
  * @param applyScope app-lifetime scope for writes that must finish after the screen is gone.
+ * @param deviceMode frame mode and exact alarm permission (phones and tablets).
+ * @param documents export and import through the system file picker on Android 11+.
  */
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
@@ -164,10 +186,19 @@ class SettingsViewModel(
     private val platform: SettingsPlatform,
     private val applyScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
+    private val deviceMode: DeviceMode,
+    private val documents: SettingsDocuments,
 ) : ViewModel() {
 
     private val initial = settingsRepository.settings.value
-    private val state = MutableStateFlow(SettingsUiState(draft = initial, saved = initial))
+    private val state = MutableStateFlow(
+        SettingsUiState(
+            draft = initial,
+            saved = initial,
+            frameModeActive = deviceMode.frameModeActive.value,
+            exactAlarmsAllowed = deviceMode.exactAlarmsAllowed.value,
+        ),
+    )
 
     /** Screen state. */
     val uiState: StateFlow<SettingsUiState> = state.asStateFlow()
@@ -183,22 +214,30 @@ class SettingsViewModel(
     private val pool: PhotoPool by lazy(photoPool)
     private var poolCollected = false
 
+    /** The file action whose system picker is open, until its result arrives. */
+    private var awaitingDocument: FileAction? = null
+
     init {
         viewModelScope.launch { settingsRepository.settings.collect { s -> state.update { it.copy(saved = s) } } }
         viewModelScope.launch { rootShell.status.collect { r -> state.update { it.copy(rootStatus = r) } } }
+        viewModelScope.launch { deviceMode.frameModeActive.collect { a -> state.update { it.copy(frameModeActive = a) } } }
+        viewModelScope.launch { deviceMode.exactAlarmsAllowed.collect { a -> state.update { it.copy(exactAlarmsAllowed = a) } } }
         if (rootShell.status.value == RootStatus.Unknown) viewModelScope.launch { rootShell.probe() }
     }
 
     // ---- Layout and draft ----
 
-    /** Shows [group] in the right pane. */
+    /** Shows [group] in the right pane, or opens its page in the one-column layout. */
     fun selectGroup(group: SettingsGroup) {
-        state.update { it.copy(group = group) }
+        state.update { it.copy(group = group, groupOpen = true) }
         if (group == SettingsGroup.Photos && !poolCollected) {
             poolCollected = true
             viewModelScope.launch { pool.state.collect { p -> state.update { it.copy(pool = p) } } }
         }
     }
+
+    /** One-column layout: back from a group's page to the list of groups. */
+    fun closeGroup() = state.update { it.copy(groupOpen = false) }
 
     /** Edits the draft. */
     fun edit(transform: (Settings) -> Settings) = state.update { it.copy(draft = transform(it.draft)) }
@@ -287,7 +326,7 @@ class SettingsViewModel(
     }
 
     /** "Fix" in the leave dialog: stay on the Server group. */
-    fun fixServer() = state.update { it.copy(leave = LeaveState.None, group = SettingsGroup.Server) }
+    fun fixServer() = state.update { it.copy(leave = LeaveState.None, group = SettingsGroup.Server, groupOpen = true) }
 
     /** "Discard server changes": apply the rest of the draft and leave. */
     fun discardServerChanges() {
@@ -315,6 +354,15 @@ class SettingsViewModel(
     fun setBrightness(brightness: Brightness, store: Boolean = true) {
         edit { it.copy(display = it.display.copy(brightness = brightness)) }
         if (store) applyScope.launch { settingsRepository.update { it.copy(display = it.display.copy(brightness = brightness)) } }
+    }
+
+    /**
+     * Dedicated frame mode (phones and tablets): draft and store at once, so kiosk features,
+     * the landscape lock and the rows shown here follow at once.
+     */
+    fun setFrameMode(mode: FrameMode) {
+        edit { it.copy(system = it.system.copy(frameMode = mode)) }
+        applyScope.launch { settingsRepository.update { it.copy(system = it.system.copy(frameMode = mode)) } }
     }
 
     /** Start on boot: draft and store at once. */
@@ -389,6 +437,12 @@ class SettingsViewModel(
         platform.openOverlaySettings()
     }
 
+    /** "Exact timing": opens Android's "Alarms & reminders" page for PFrame; tells the watchdog first. */
+    fun openExactAlarmSettings() {
+        watchdog.exitOnPurpose()
+        platform.openExactAlarmSettings()
+    }
+
     /** Opens Android's Home chooser (NAV-4); tells the watchdog first. */
     fun openHomeChooser() {
         watchdog.exitOnPurpose()
@@ -419,14 +473,58 @@ class SettingsViewModel(
     /** Opens or closes the export dialog. */
     fun showExportDialog(show: Boolean) = state.update { it.copy(exportDialog = show) }
 
-    /** Writes the stored settings to the settings file. */
+    /**
+     * Writes the stored settings to the settings file (Android 10), or asks the screen for the
+     * system "create document" picker (Android 11+).
+     */
     fun export(includeSecrets: Boolean) {
         state.update { it.copy(exportDialog = false) }
-        run(FileAction.Export(includeSecrets))
+        start(FileAction.Export(includeSecrets))
     }
 
-    /** Reads the settings file and asks the owner to confirm. */
-    fun import() = run(FileAction.Import)
+    /** Reads the settings file (or a picked document on Android 11+) and asks the owner to confirm. */
+    fun import() = start(FileAction.Import)
+
+    private fun start(action: FileAction) {
+        if (documents.usePicker) {
+            state.update { it.copy(documentRequest = DocumentRequest(action), message = null) }
+        } else {
+            run(action)
+        }
+    }
+
+    /**
+     * The screen is opening the picker of [SettingsUiState.documentRequest]. The picker is
+     * outside PFrame, so the watchdog is told first.
+     */
+    fun onDocumentPickerOpened() {
+        val request = state.value.documentRequest ?: return
+        awaitingDocument = request.action
+        state.update { it.copy(documentRequest = null) }
+        watchdog.exitOnPurpose()
+    }
+
+    /** The picker's result: the document [uri], or null when the owner cancelled. */
+    fun onDocumentPicked(uri: String?) {
+        val action = awaitingDocument ?: return
+        awaitingDocument = null
+        if (uri == null) return
+        viewModelScope.launch {
+            val result: Outcome<Any> = when (action) {
+                is FileAction.Export -> documents.exportTo(uri, action.includeSecrets)
+                FileAction.Import -> documents.importFrom(uri)
+            }
+            state.update {
+                when (result) {
+                    is Outcome.Ok -> when (action) {
+                        is FileAction.Export -> it.copy(message = SystemMessage.ExportedDocument)
+                        FileAction.Import -> it.copy(pendingImport = result.value as Settings, message = null)
+                    }
+                    is Outcome.Err -> it.copy(message = SystemMessage.FileFailed(result.failure, ""))
+                }
+            }
+        }
+    }
 
     private fun run(action: FileAction) {
         val file = platform.settingsFile()

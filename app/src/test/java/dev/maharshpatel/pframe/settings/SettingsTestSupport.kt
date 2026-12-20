@@ -5,6 +5,7 @@ import dev.maharshpatel.pframe.core.contracts.AppWatchdog
 import dev.maharshpatel.pframe.core.contracts.HomeRole
 import dev.maharshpatel.pframe.core.contracts.ImageService
 import dev.maharshpatel.pframe.core.contracts.ImmichRepository
+import dev.maharshpatel.pframe.core.contracts.fakes.FakeDeviceMode
 import dev.maharshpatel.pframe.core.contracts.fakes.FakeDispatcherProvider
 import dev.maharshpatel.pframe.core.contracts.fakes.FakeHomeRole
 import dev.maharshpatel.pframe.core.contracts.fakes.FakeImmichRepository
@@ -19,6 +20,7 @@ import dev.maharshpatel.pframe.core.model.PhotoRef
 import dev.maharshpatel.pframe.core.model.RootStatus
 import dev.maharshpatel.pframe.core.model.ServerInfo
 import dev.maharshpatel.pframe.core.model.Settings
+import dev.maharshpatel.pframe.core.store.FakeSettingsDocuments
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import java.io.File
@@ -91,6 +93,9 @@ internal class FakePlatform(private val log: CallLog, private val file: File = F
     override fun openOverlaySettings() {
         log.calls += "overlaySettings"
     }
+    override fun openExactAlarmSettings() {
+        log.calls += "exactAlarmSettings"
+    }
     override fun canDrawOverlays(): Boolean = overlays
     override suspend fun grantRoot() {
         log.calls += "grantRoot"
@@ -109,6 +114,7 @@ internal class SettingsFixture(
     dispatcher: CoroutineDispatcher,
     applyScope: CoroutineScope,
     file: File = File("pframe-settings.json"),
+    usePicker: Boolean = false,
 ) {
     val log = CallLog()
     val repo = FakeSettingsRepository(initial)
@@ -119,6 +125,8 @@ internal class SettingsFixture(
     val home = ScriptedHomeRole(log)
     val watchdog = LoggingWatchdog(log)
     val platform = FakePlatform(log, file)
+    val deviceMode = FakeDeviceMode(frameMode = true, exactAlarms = true)
+    val documents = FakeSettingsDocuments(repo, usePicker)
     val vm = SettingsViewModel(
         settingsRepository = repo,
         immich = immich,
@@ -130,6 +138,8 @@ internal class SettingsFixture(
         platform = platform,
         applyScope = applyScope,
         dispatchers = FakeDispatcherProvider(dispatcher),
+        deviceMode = deviceMode,
+        documents = documents,
     )
 }
 
