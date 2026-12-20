@@ -125,6 +125,7 @@ data class Settings(
      * @property infoCorner corner of the photo info block.
      * @property style background behind overlay text.
      * @property textSize overlay text size.
+     * @property textColor overlay text colour: plain white, or picked per block from the photo.
      */
     @Serializable
     data class Overlays(
@@ -140,6 +141,7 @@ data class Settings(
         val infoCorner: Corner = Corner.BottomRight,
         val style: OverlayStyle = OverlayStyle.Blur,
         val textSize: TextSize = TextSize.Medium,
+        val textColor: OverlayTextColor = OverlayTextColor.Auto,
     ) {
         /** Companion with the default date pattern. */
         companion object {
@@ -381,6 +383,19 @@ enum class OverlayStyle {
 
     /** Panel filled with the blurred photo (default). */
     Blur,
+}
+
+/** Overlay text colour (cosmetic pass 2026-12-20, F06). */
+@Serializable
+enum class OverlayTextColor {
+    /** White text with a dark shadow. */
+    White,
+
+    /**
+     * Pastel colour picked per overlay block from the photo under it (light on dark areas,
+     * deep on bright areas), keeping at least 4.5:1 contrast (default).
+     */
+    Auto,
 }
 
 /** Overlay text size (OVL-5). */

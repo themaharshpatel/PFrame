@@ -91,6 +91,7 @@ internal object SettingsKeys {
     val OVERLAYS_INFO_CORNER = stringPreferencesKey("overlays.infoCorner")
     val OVERLAYS_STYLE = stringPreferencesKey("overlays.style")
     val OVERLAYS_TEXT_SIZE = stringPreferencesKey("overlays.textSize")
+    val OVERLAYS_TEXT_COLOR = stringPreferencesKey("overlays.textColor")
 
     val WEATHER_PLACE = stringPreferencesKey("weather.place")
     val WEATHER_UNITS = stringPreferencesKey("weather.units")
@@ -122,7 +123,7 @@ internal object SettingsKeys {
         SLIDESHOW_BLUR_STRENGTH, SLIDESHOW_SPLIT_PORTRAITS,
         OVERLAYS_CLOCK, OVERLAYS_USE_24H, OVERLAYS_DATE_PATTERN, OVERLAYS_WEATHER, OVERLAYS_PHOTO_DATE,
         OVERLAYS_PHOTO_PLACE, OVERLAYS_PHOTO_PEOPLE, OVERLAYS_PHOTO_DESCRIPTION, OVERLAYS_CLOCK_CORNER,
-        OVERLAYS_INFO_CORNER, OVERLAYS_STYLE, OVERLAYS_TEXT_SIZE,
+        OVERLAYS_INFO_CORNER, OVERLAYS_STYLE, OVERLAYS_TEXT_SIZE, OVERLAYS_TEXT_COLOR,
         WEATHER_PLACE, WEATHER_UNITS, WEATHER_API_URL, WEATHER_GEOCODING_URL,
         SCHEDULE_ENABLED, SCHEDULE_DAYS, SCHEDULE_INACTIVE_MODE, SCHEDULE_DIM_LEVEL,
         DISPLAY_BRIGHTNESS,
@@ -192,6 +193,7 @@ internal object SettingsCodec {
             m[k.OVERLAYS_INFO_CORNER] = infoCorner.name
             m[k.OVERLAYS_STYLE] = style.name
             m[k.OVERLAYS_TEXT_SIZE] = textSize.name
+            m[k.OVERLAYS_TEXT_COLOR] = textColor.name
         }
         with(s.weather) {
             place?.let { m[k.WEATHER_PLACE] = json.encodeToString(Place.serializer(), it) }
@@ -295,6 +297,7 @@ internal object SettingsCodec {
                 infoCorner = enumOr(prefs, k.OVERLAYS_INFO_CORNER, infoCorner),
                 style = enumOr(prefs, k.OVERLAYS_STYLE, style),
                 textSize = enumOr(prefs, k.OVERLAYS_TEXT_SIZE, textSize),
+                textColor = enumOr(prefs, k.OVERLAYS_TEXT_COLOR, textColor),
             )
         }
         val weather = with(d.weather) {

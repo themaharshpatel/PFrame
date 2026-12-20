@@ -73,3 +73,17 @@ Add new entries at the end, one `###` heading each:
 - **Status:** accepted (2026-12-20). Meaning narrowed from "newest cached" to "first cached in
   pool order": the cache keeps no recency the pool can query, and the goal is time to the first
   photo, which either meets.
+
+### 2026-12-20 · Orchestrator · Overlay text colour setting
+
+- **What:** `Settings.Overlays.textColor: OverlayTextColor` (enum `White`, `Auto`), default
+  `Auto`. Stored by F01 under `overlays.textColor` and included in export. F04 also makes the
+  blurred background when it is `Auto`, because the colour is picked from it.
+- **Why:** owner request (cosmetic pass): white overlay text blends into bright photos. Auto
+  picks a pastel colour per overlay block from the photo under it, with at least 4.5:1
+  contrast; White keeps the old look.
+- **Who is affected:** F01 (codec), F04 (background needed), F06 (uses it), F09 (settings row
+  in the Overlays group), export files (an old file without the key imports as `Auto`).
+- **Requesting feature:** owner, via the orchestrator.
+- **Status:** accepted (2026-12-20).
+
