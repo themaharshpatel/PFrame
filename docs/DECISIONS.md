@@ -369,6 +369,63 @@ F01's spec marks no facts as **assumption**. These are choices where the spec le
 - `strings` on `settings.preferences_pb` shows no API key.
 - A root `GrantStorage` grant takes effect without restarting the app.
 
+## 2026-12-20 · F12 · Schedule and display
+
+**Assumptions — needs frame.** No device was attached, so none of these were checked on the
+frame. They are coded as the spec says:
+
+| Assumption | Coded as | Check on the frame |
+| --- | --- | --- |
+| Auto brightness curve (F12 section 3) | `level = clamp(0.05 + 0.25 × log10(lux + 1), 0.05, 1)`, EMA alpha 0.2 on lux, sample every 2 s, changes < 0.03 ignored (`schedule.AutoBrightness`) | Brightness Auto in a dark and a lit room; tune the constants in `AutoBrightness` |
+| `KEYCODE_SLEEP` turns the screen off even with `FLAG_KEEP_SCREEN_ON` still set | the window drops the flag first (state `Off` is published, then `Sleep` runs 300 ms later) | Active hours ending in 2 minutes with Screen off (F12 section 5) |
+| `RTC_WAKEUP` exact alarm fires on time with the screen off on this Android Go build | `setExactAndAllowWhileIdle(RTC_WAKEUP)` to `ScheduleReceiver`; F11 whitelists Doze with root | screen turns on at the next start; `adb shell dumpsys alarm` lists `dev.maharshpatel.pframe.schedule.CHANGE` |
+| No keyguard on the frame | a power-button or `Wake` wake shows PFrame directly | if a lock screen appears after wake, it needs a separate decision |
+| The frame has a light sensor | none: falls back to system brightness and logs "No light sensor" | `adb shell dumpsys sensorservice` |
+
+**Decisions within F12's scope:**
+
+- Window rules (`ActiveHours`): a day's window starts that day; `end <= start` ends the next
+  day, so `start == end` is 24 hours. A day with no window starts none, but the previous
+  day's overnight window still runs into it (Fri 22:00–06:00 keeps Sat active until 06:00
+  even if Sat is off). Touching windows are one span (no off-on at midnight). Times inside
+  a DST gap move forward by the gap; in an overlap the earlier offset is used. Tested with
+  Europe/London on 2026-03-29 and 2026-10-25.
+- `nextChange` looks 8 days ahead; no change within that horizon means `null` (never).
+- One exact alarm is kept at `min(nextChange, end of tap wake)`. `active` is also recomputed
+  on every `AppClock.ticks` minute and settings change while the process runs.
+- At process start: inactive → `sleep()`; active → nothing, except when started by the
+  schedule alarm, which always calls `wake()`. `RootScreenController.wake()` then runs
+  `RootCommand.Wake` (root) and brings `MainActivity` to the front whenever the screen is
+  off, so a process killed during the night still turns the screen on at the window start.
+  `wake()` is a no-op while the state is `On` and the screen is on.
+- `ScreenController.sleep()` follows `settings.schedule.inactiveMode` (the contract has no
+  separate dim call): Dimmed → `Dimmed(dimLevel)`; ScreenOff → root `Sleep`, or the black
+  layer without root (also when `Sleep` fails). A mode or dim-level change while inactive
+  applies `sleep()` again; switching ScreenOff (root) → Dimmed turns the screen on first.
+- Power-button wake during inactive hours: a runtime `ACTION_SCREEN_ON` receiver; when
+  inactive and the state is `Off`, it calls `wakeForMinutes(5)` (SCH-2), then the schedule
+  sleeps again. `wakeForMinutes` never shortens a running wake.
+- Bringing PFrame to the front uses F11's `LaunchReceiver.intent(context, LaunchReason.Wake)`
+  as a broadcast, so F11 picks the overlay or root path and logs it.
+- `ScreenController.setWindowBrightness(level)` is an override used instead of the brightness
+  setting while `On` (clamped 0.01..1; null clears it). Dimmed and the black layer win over it.
+- **F11 watchdog interaction (checked in code):** root `Sleep` makes `MainActivity` stop, so
+  F11's heartbeat stops renewing; its last alarm fires up to 30 s later in the live process
+  and is ignored (`AndroidAppWatchdog.shouldLaunch`: heartbeat with `activitySeen`). F12's
+  sleep is therefore not fought. If the process dies before that last alarm, F11 restarts
+  the app once; the new process sees inactive hours and sleeps again. The morning start
+  comes from F12's alarm (`Wake` reason, never blocked by the watchdog), and `onStart` turns
+  the heartbeat back on.
+- **For F05:** call `schedule.BrightnessEffect(container)` once in the slideshow screen. It
+  sets the window brightness and also owns `FLAG_KEEP_SCREEN_ON` (on while the slideshow is
+  shown, off only when the screen was turned off with root; restored on dispose). F05 should
+  not set the flag itself (or pass `manageKeepScreenOn = false` and follow
+  `windowPlan(...).keepScreenOn`). Put `schedule.InactiveBlackLayer(container.screenController)`
+  above the slideshow and overlays, stop the loop while the state is `Off`, and on a tap while
+  the state is not `On` call `scheduleService.wakeForMinutes(5)`. The black layer is shown for
+  every `Off` (with root the screen is off anyway).
+- **For F09:** no UI is owned by F12; `ActiveHours.isActive` / `nextChange` are public if the
+  schedule group wants to show "Screen turns off at …".
 ## 2026-12-20 · F10 · Source pickers
 
 F10 has no **assumption** items of its own. It relies on F02's checked results (count through
