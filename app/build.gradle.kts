@@ -35,8 +35,12 @@ android {
         // Phones and tablets (2026-12-20). The frame (Android 10) behaves as with 29: what a
         // target changes only applies on the Android versions that know about it.
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        // CI sets these from the release tag: -Ppframe.versionName / -Ppframe.versionCode.
+        versionCode = (findProperty("pframe.versionCode") as String?)?.let {
+            it.toIntOrNull()?.takeIf { code -> code > 0 }
+                ?: throw GradleException("pframe.versionCode must be a positive integer, got '$it'")
+        } ?: 1
+        versionName = (findProperty("pframe.versionName") as String?) ?: "1.0.0"
 
         ndk {
             // The frame has a 32-bit userspace only (NFR-2); phones and tablets are 64-bit.
