@@ -37,8 +37,10 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Applies F12's window plan ([windowPlan]) to the current activity's window while it is in
  * composition: window brightness (SCH-3, dim level, lowest level for the black layer) and
- * `FLAG_KEEP_SCREEN_ON` (BOOT-5; cleared only when the screen was turned off with root).
- * F05 calls this once inside the slideshow screen. On dispose it restores the system
+ * `FLAG_KEEP_SCREEN_ON` (BOOT-5; set while the slideshow is active, cleared when the screen
+ * was turned off with root, and during inactive hours outside frame mode or without root so
+ * a phone's own timeout applies). F05 calls this once inside the slideshow screen, so the
+ * flag is never set on other screens. On dispose it restores the system
  * brightness and clears the keep-on flag, so settings screens use system brightness.
  *
  * @param container app dependencies (reads `screenController` and `settingsRepository`).
@@ -68,9 +70,10 @@ fun BrightnessEffect(
     val root = screenController as? RootScreenController
     val offByRoot by (root?.offByRoot ?: NO_ROOT_OFF).collectAsStateWithLifecycle()
     val override by (root?.brightnessOverride ?: NO_OVERRIDE).collectAsStateWithLifecycle()
+    val keepOnWhileInactive by (root?.keepOnWhileInactive ?: KEEP_ON).collectAsStateWithLifecycle()
     val setting = settings.display.brightness
     val autoLevel = rememberAutoBrightnessLevel(enabled = setting == Brightness.Auto && state == ScreenState.On)
-    val plan = windowPlan(state, offByRoot, setting, override, autoLevel)
+    val plan = windowPlan(state, offByRoot, setting, override, autoLevel, keepOnWhileInactive)
 
     DisposableEffect(activity, plan, manageKeepScreenOn) {
         applyToWindow(activity, plan.brightness, if (manageKeepScreenOn) plan.keepScreenOn else null)
@@ -97,6 +100,7 @@ fun InactiveBlackLayer(screenController: ScreenController, modifier: Modifier = 
 
 private val NO_ROOT_OFF: StateFlow<Boolean> = MutableStateFlow(false)
 private val NO_OVERRIDE: StateFlow<Float?> = MutableStateFlow(null)
+private val KEEP_ON: StateFlow<Boolean> = MutableStateFlow(true)
 
 /** Sets the window brightness and, unless [keepScreenOn] is null, the keep-on flag. */
 private fun applyToWindow(activity: Activity, brightness: Float, keepScreenOn: Boolean?) {

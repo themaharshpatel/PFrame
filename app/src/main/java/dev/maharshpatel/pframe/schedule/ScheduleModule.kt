@@ -1,11 +1,13 @@
 package dev.maharshpatel.pframe.schedule
 
 import android.content.Context
+import dev.maharshpatel.pframe.core.contracts.DeviceMode
 import dev.maharshpatel.pframe.core.contracts.RootShell
 import dev.maharshpatel.pframe.core.contracts.ScheduleService
 import dev.maharshpatel.pframe.core.contracts.ScreenController
 import dev.maharshpatel.pframe.core.contracts.SettingsRepository
 import dev.maharshpatel.pframe.core.model.AppClock
+import dev.maharshpatel.pframe.system.SystemModule
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -20,6 +22,7 @@ object ScheduleModule {
      * @param appScope app-lifetime scope (unused: the controller only acts when called).
      * @param rootShell for `Sleep` and `Wake`.
      * @param settingsRepository inactive mode, dim level, brightness.
+     * @param deviceMode frame mode: root screen off and bringing PFrame to the front only then.
      */
     @Suppress("UNUSED_PARAMETER")
     fun createScreenController(
@@ -27,10 +30,12 @@ object ScheduleModule {
         appScope: CoroutineScope,
         rootShell: RootShell,
         settingsRepository: SettingsRepository,
+        deviceMode: DeviceMode,
     ): ScreenController = RootScreenController(
         rootShell = rootShell,
         settings = settingsRepository.settings,
         device = AndroidDeviceScreen(context),
+        frameModeActive = deviceMode.frameModeActive,
     )
 
     /**
@@ -42,6 +47,7 @@ object ScheduleModule {
      * @param settingsRepository schedule settings.
      * @param screenController switched on schedule changes.
      * @param clock time source.
+     * @param deviceMode exact alarm permission (exact or inexact alarm).
      */
     fun createScheduleService(
         context: Context,
@@ -49,12 +55,13 @@ object ScheduleModule {
         settingsRepository: SettingsRepository,
         screenController: ScreenController,
         clock: AppClock,
+        deviceMode: DeviceMode,
     ): ScheduleService = ActiveHoursScheduleService(
         scope = appScope,
         settingsRepository = settingsRepository,
         screenController = screenController,
         clock = clock,
-        alarm = AlarmManagerScheduleAlarm(context),
+        alarm = AlarmManagerScheduleAlarm(context, SystemModule.alarmSetter(context, deviceMode)),
         screenOnEvents = screenOnEvents(context),
     )
 }

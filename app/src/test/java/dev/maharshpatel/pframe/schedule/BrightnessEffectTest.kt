@@ -64,7 +64,9 @@ class BrightnessEffectTest {
         }
         compose.waitForIdle()
         assertEquals(0.01f, brightness())
-        assertTrue(keepOn())
+        // No root: the keep-on flag is dropped while inactive, so the device's own timeout
+        // applies (phones and tablets, 2026-12-20; it was kept on before).
+        assertFalse(keepOn())
 
         runBlocking { controller.wake() }
         controller.setWindowBrightness(0.7f)

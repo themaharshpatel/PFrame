@@ -14,6 +14,10 @@ import dev.maharshpatel.pframe.core.model.Outcome
 import dev.maharshpatel.pframe.core.model.RootCommand
 import dev.maharshpatel.pframe.core.model.RootStatus
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import android.provider.Settings as AndroidSettings
@@ -97,18 +101,40 @@ class AndroidHomePlatform(private val context: Context) : HomePlatform {
  * @param scope for the deferred `useAsHome` save in [isHome].
  * @param beforeLeavingApp called before opening Android's chooser, so the watchdog does not
  *   reopen PFrame on top of it.
+ * @param frameModeActive `DeviceMode.frameModeActive`. Outside frame mode [enable] refuses
+ *   with `Err(Unknown)`; [disable] still works. If PFrame is Home when frame mode turns off,
+ *   it stays Home (the owner's launcher is never changed silently); see [watchFrameMode].
  */
 class AndroidHomeRole(
     private val platform: HomePlatform,
     private val rootShell: RootShell,
     private val settingsRepository: SettingsRepository,
     private val scope: CoroutineScope,
+    private val frameModeActive: StateFlow<Boolean> = MutableStateFlow(true),
     private val beforeLeavingApp: () -> Unit = {},
 ) : HomeRole {
 
     private val pendingEnable = AtomicBoolean(false)
 
+    /**
+     * Until [watchScope] ends: logs when frame mode turns off while PFrame is Home. Nothing is
+     * changed (the owner turns "Use as Home app" off themselves). Started by `SystemModule`.
+     */
+    fun watchFrameMode(watchScope: CoroutineScope) {
+        watchScope.launch {
+            frameModeActive.drop(1).filter { !it }.collect {
+                if (resolvesToPFrame()) {
+                    Log.w(TAG, "Frame mode turned off while PFrame is the Home app: left as is")
+                }
+            }
+        }
+    }
+
     override suspend fun enable(): Outcome<Unit> {
+        if (!frameModeActive.value) {
+            Log.i(TAG, "Use as Home refused: not in frame mode")
+            return Outcome.Err(Failure.Unknown(IllegalStateException("Not in frame mode")))
+        }
         val current = platform.currentHome()
         if (current != null && !isOwn(current) && !isResolver(current)) {
             settingsRepository.update { it.copy(system = it.system.copy(previousHome = current)) }

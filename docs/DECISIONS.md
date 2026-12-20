@@ -1004,3 +1004,64 @@ behaves as before.**
 - **Backup:** `allowBackup="false"` does not stop device-to-device transfer on Android 12+, so
   `dataExtractionRules` excludes every domain from cloud backup and device transfer (the API
   key and header values must not move to another device; settings export is the way).
+
+## 2026-12-20 · Phones and tablets: kiosk gating and alarms (F03/F11/F12)
+
+Rule kept: the frame behaves as before. It has root, so frame mode is active (`Auto` +
+`Granted`), and it runs Android 10, where exact alarms are always allowed and none of the
+Android 14+ launch code runs.
+
+- **One frame mode rule.** `system.FrameModeRule.isActive(mode, root, lastRoot)` is used by
+  `AndroidDeviceMode`, `BootReceiver` (through the pure `bootAction(settings, root, lastRoot,
+  isHome)`) and the watchdog. While root is `Unknown` in this process, `Auto` uses the saved
+  last probe result. `FrameModeGate.isActiveProbing` probes root once when `Auto` has nothing
+  to go on (not probed and never saved, e.g. the first boot or heartbeat after an update from
+  a build without the saved status), so the frame keeps restarting in that case too.
+- **Receivers decide from loaded settings,** not from `DeviceMode.frameModeActive`, which in a
+  fresh process may still be built from default settings.
+- **Watchdog outside frame mode:** `restartEnabled` is false (no heartbeat alarm, no crash
+  restart), `onUserLeaveHint` does nothing, and `shouldLaunch` refuses every reason,
+  including `Boot` and `Wake`. In frame mode the order of checks is as before; `Boot` and
+  `Wake` now wait (5 s at most) for settings like restarts already did.
+- **Home app:** `AndroidHomeRole.enable()` outside frame mode returns
+  `Err(Failure.Unknown(IllegalStateException("Not in frame mode")))` without touching the
+  alias or root (no failure type fits better and `core.model` is frozen; F09 hides or explains
+  the switch). `disable()` always works. If PFrame is Home when frame mode turns off it stays
+  Home and a warning is logged (`watchFrameMode`, started by `SystemModule`).
+- **Root actions at start** (`AllowOverlay`, `WhitelistDoze`) still run whenever root is
+  granted, as before, also with frame mode `Off`: they only make the app more reliable and
+  never change what the owner sees.
+- **F12 outside frame mode or without root:** `RootScreenController` never runs `Sleep` or
+  `Wake` and never brings PFrame to the front; Screen off uses the black layer at lowest
+  brightness. New `keepOnWhileInactive` (true only in frame mode with root) feeds
+  `windowPlan(..., keepOnWhileInactive)`, so `Off` and `Dimmed` drop `FLAG_KEEP_SCREEN_ON`
+  and the device's own timeout applies. `BrightnessEffect` is only used in the slideshow and
+  clears the flag on dispose, so keep-screen-on already applied only while the slideshow
+  shows. Frame mode `On` without root also drops the flag while inactive (a change from F12
+  section 2's no-root column, which assumed the frame).
+- **Alarms:** one `system.AlarmSetter` per process (`SystemModule.alarmSetter`) used by F11
+  launch alarms, F12's schedule alarm and F03's midnight alarm. Exact
+  (`setExactAndAllowWhileIdle`) when `DeviceMode.exactAlarmsAllowed` and
+  `canScheduleExactAlarms()` (API 31+); otherwise, or on `SecurityException`,
+  `setAndAllowWhileIdle`. It never throws. It remembers pending alarms by key, and
+  `rescheduleAll()` sets those not yet due again (as exact). Shared from `system` because the
+  three owners all need the same rule; F12 already imported `system` for `LaunchReceiver`.
+- **Reschedule on grant:** manifest receiver `system.ExactAlarmPermissionReceiver` for
+  `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` (exported, as the system sends it;
+  the action is protected and the receiver ignores others) calls `deviceMode.refresh()` and
+  `rescheduleAll()`. `SystemModule.onAppStart` also reschedules whenever `exactAlarmsAllowed`
+  turns from false to true (e.g. `refresh()` in `MainActivity.onResume`). Both may run for one
+  grant; setting an alarm again is harmless.
+- **Background starts (Android 14+):** `AppLauncher.startActivity` starts `MainActivity`
+  through an activity `PendingIntent` created with the creator opt-in (Android 15+) and sent
+  with the sender opt-in (Android 14+), `MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS` on 16+
+  and `ALLOWED` before; it falls back to `startActivity` if the PendingIntent is cancelled.
+  Below Android 14 (the frame) it is plain `startActivity` as before. These paths only run in
+  frame mode. The alarm PendingIntents stay broadcasts to `LaunchReceiver` (there is no
+  opt-in for alarm broadcasts); the exemption that matters is still "display over other apps".
+- **Factory signatures:** `createHomeRole`, `createWatchdog`, `createScreenController`,
+  `createScheduleService`, `createPhotoPool` and `onAppStart` take `DeviceMode` (and the
+  watchdog `RootShell`); only the matching `AppContainer` lines changed.
+- **Tests:** Robolectric 4.18.1 runs SDK 37 (the target, checked by a test asserting
+  `SDK_INT`); alarm and launch tests run at 29 and 37. There Robolectric denies exact alarms by
+  default, so tests allow them explicitly.

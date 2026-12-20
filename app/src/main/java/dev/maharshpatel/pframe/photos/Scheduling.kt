@@ -14,6 +14,7 @@ import androidx.work.WorkerParameters
 import dev.maharshpatel.pframe.core.contracts.PhotoPool
 import dev.maharshpatel.pframe.core.log.Log
 import dev.maharshpatel.pframe.core.model.PoolState
+import dev.maharshpatel.pframe.system.AlarmSetter
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
@@ -76,10 +77,14 @@ interface MidnightAlarm {
     fun scheduleAfter(now: ZonedDateTime)
 }
 
-/** [MidnightAlarm] with `AlarmManager.setExactAndAllowWhileIdle(RTC_WAKEUP)`. */
-class AlarmManagerMidnightAlarm(private val context: Context) : MidnightAlarm {
+/**
+ * [MidnightAlarm] with an `RTC_WAKEUP` alarm through F11's [AlarmSetter]: exact when allowed
+ * (always on the frame), else inexact, so on a phone without "Alarms & reminders" it may fire
+ * a few minutes late (the in-app midnight coroutine still runs while the app is open).
+ */
+class AlarmManagerMidnightAlarm(private val context: Context, private val setter: AlarmSetter) : MidnightAlarm {
 
-    /** Sets the exact alarm delivering to [MidnightReceiver]. */
+    /** Sets the alarm delivering to [MidnightReceiver]. */
     override fun scheduleAfter(now: ZonedDateTime) {
         val at = nextAlarmTime(now)
         val intent = Intent(context, MidnightReceiver::class.java)
@@ -89,12 +94,13 @@ class AlarmManagerMidnightAlarm(private val context: Context) : MidnightAlarm {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        context.getSystemService(AlarmManager::class.java)
-            ?.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), pending)
+        setter.set(KEY, AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), pending)
     }
 
     /** Companion with the pure time rule. */
     companion object {
+        private const val KEY = "midnight"
+
         /** The first local 00:00:30 after [now]. */
         fun nextAlarmTime(now: ZonedDateTime): ZonedDateTime {
             val today = now.toLocalDate().atTime(0, 0, 30).atZone(now.zone)

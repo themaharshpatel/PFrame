@@ -98,7 +98,9 @@ class CrashLoopGuard(
  * - [onCrash] sets a [LaunchReason.Crash] alarm 5 s ahead.
  * - Leaving on purpose (Home press when PFrame is not Home, Exit) cancels the heartbeat alarm
  *   and blocks restarts until the activity is shown again.
- * - Only when `restartAfterCrash` and `startOnBoot` are on; [guard] stops crash loops.
+ * - Only when `restartAfterCrash` and `startOnBoot` are on and in frame mode ([frameMode]);
+ *   [guard] stops crash loops. Outside frame mode (phones and tablets) there is no
+ *   heartbeat, no crash restart, and the Home key is an ordinary exit.
  */
 class AndroidAppWatchdog(
     private val scope: CoroutineScope,
@@ -106,6 +108,7 @@ class AndroidAppWatchdog(
     private val alarms: LaunchAlarms,
     private val guard: CrashLoopGuard,
     private val clock: AppClock,
+    private val frameMode: FrameModeGate = FrameModeGate.ROOTED,
     private val heartbeatEveryMs: Long = 20_000,
     private val heartbeatAheadMs: Long = 30_000,
     private val crashDelayMs: Long = 5_000,
@@ -124,9 +127,10 @@ class AndroidAppWatchdog(
 
     private var heartbeat: Job? = null
 
-    /** True when restarts are on in settings and the owner did not leave on purpose. */
+    /** True in frame mode when restarts are on in settings and the owner did not leave on purpose. */
     fun restartEnabled(settings: Settings = settingsRepository.settings.value): Boolean =
-        settings.system.restartAfterCrash && settings.system.startOnBoot && !exitedOnPurpose
+        settings.system.restartAfterCrash && settings.system.startOnBoot && !exitedOnPurpose &&
+            frameMode.isActive(settings)
 
     @Synchronized
     override fun setInForeground(inForeground: Boolean) {
@@ -145,8 +149,11 @@ class AndroidAppWatchdog(
     }
 
     override fun onUserLeaveHint() {
+        val settings = settingsRepository.settings.value
+        // Outside frame mode nothing is scheduled, so there is nothing to cancel.
+        if (!frameMode.isActive(settings)) return
         // When PFrame is Home, the Home key returns to PFrame: not leaving.
-        if (settingsRepository.settings.value.system.useAsHome) return
+        if (settings.system.useAsHome) return
         leaveOnPurpose("Home key")
     }
 
@@ -164,17 +171,22 @@ class AndroidAppWatchdog(
     }
 
     /**
-     * A [LaunchReceiver] alarm fired: true if the app should be started. Boot and wake starts
-     * always proceed; restarts follow the settings, the "exited on purpose" flag and the guard.
+     * A [LaunchReceiver] alarm fired: true if the app should be started. Never outside frame
+     * mode. Boot and wake starts always proceed; restarts follow the settings, the "exited on
+     * purpose" flag and the guard.
      */
     suspend fun shouldLaunch(reason: LaunchReason): Boolean {
-        if (reason == LaunchReason.Boot || reason == LaunchReason.Wake) return true
         if (reason == LaunchReason.Heartbeat && activitySeen) {
             Log.d(TAG, "Heartbeat alarm in a live process: ignored")
             return false
         }
         val settings = withTimeoutOrNull(SETTINGS_TIMEOUT_MS) { settingsRepository.firstLoaded() }
             ?: settingsRepository.settings.value
+        if (!frameMode.isActiveProbing(settings)) {
+            Log.i(TAG, "Launch for $reason skipped: not in frame mode")
+            return false
+        }
+        if (reason == LaunchReason.Boot || reason == LaunchReason.Wake) return true
         if (!restartEnabled(settings)) return false
         if (!guard.tryRecord(nowMs())) return false
         startedByRestart = true

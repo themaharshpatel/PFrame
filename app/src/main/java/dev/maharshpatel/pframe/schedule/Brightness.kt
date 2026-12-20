@@ -78,13 +78,18 @@ const val LOWEST_BRIGHTNESS = 0.01f
  *
  * - `Off` by root: keep-on flag cleared (the screen is off; a power-button wake shows black
  *   until the 5-minute wake turns the state back to `On`).
- * - `Off` without root: keep the screen on, black layer, lowest brightness.
+ * - `Off` without root (or root `Sleep` failed): black layer, lowest brightness; the screen
+ *   is kept on only in frame mode with root.
  * - `Dimmed(level)`: the dim level; the slideshow keeps running.
  * - `On`: [override] (from `ScreenController.setWindowBrightness`) if set, else the
  *   [setting]: System → -1, Manual → its level, Auto → [autoLevel] (-1 until the sensor has
  *   given a value, or when there is no light sensor).
  *
+ * Outside frame mode or without root ([keepOnWhileInactive] false), `Off` and `Dimmed` drop
+ * the keep-on flag, so the device's own screen timeout applies during inactive hours.
+ *
  * @param offByRoot the screen was turned off with root (`RootCommand.Sleep`).
+ * @param keepOnWhileInactive keep the screen on during inactive hours (frame mode with root).
  */
 fun windowPlan(
     state: ScreenState,
@@ -92,9 +97,14 @@ fun windowPlan(
     setting: Brightness,
     override: Float?,
     autoLevel: Float?,
+    keepOnWhileInactive: Boolean = true,
 ): WindowPlan = when (state) {
-    ScreenState.Off -> WindowPlan(LOWEST_BRIGHTNESS, keepScreenOn = !offByRoot, blackLayer = true)
-    is ScreenState.Dimmed -> WindowPlan(state.level.coerceIn(SettingsLimits.DIM_LEVEL), keepScreenOn = true, blackLayer = false)
+    ScreenState.Off -> WindowPlan(LOWEST_BRIGHTNESS, keepScreenOn = !offByRoot && keepOnWhileInactive, blackLayer = true)
+    is ScreenState.Dimmed -> WindowPlan(
+        state.level.coerceIn(SettingsLimits.DIM_LEVEL),
+        keepScreenOn = keepOnWhileInactive,
+        blackLayer = false,
+    )
     ScreenState.On -> {
         val level = override?.coerceIn(SettingsLimits.BRIGHTNESS) ?: when (setting) {
             Brightness.System -> SYSTEM_BRIGHTNESS

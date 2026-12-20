@@ -89,7 +89,7 @@ class AppContainer(private val app: Application) {
 
     /** Photo pool (F03). */
     val photoPool: PhotoPool by lazy {
-        PhotosModule.createPhotoPool(app, appScope, settingsRepository, immichRepository, imageService, appClock, dispatchers)
+        PhotosModule.createPhotoPool(app, appScope, settingsRepository, immichRepository, imageService, appClock, dispatchers, deviceMode)
     }
 
     /** Weather (F07). */
@@ -98,22 +98,22 @@ class AppContainer(private val app: Application) {
     }
 
     /** Home app role (F11). */
-    val homeRole: HomeRole by lazy { SystemModule.createHomeRole(app, rootShell, settingsRepository) }
+    val homeRole: HomeRole by lazy { SystemModule.createHomeRole(app, rootShell, settingsRepository, deviceMode) }
 
     /** Frame mode and exact alarm permission (F11, phones and tablets). */
     val deviceMode: DeviceMode by lazy { SystemModule.createDeviceMode(app, appScope, settingsRepository, rootShell) }
 
     /** Restart after crash or kill (F11). */
-    val watchdog: AppWatchdog by lazy { SystemModule.createWatchdog(app, appScope, settingsRepository, appClock) }
+    val watchdog: AppWatchdog by lazy { SystemModule.createWatchdog(app, appScope, settingsRepository, appClock, rootShell, deviceMode) }
 
     /** Screen off, on and dim (F12). */
     val screenController: ScreenController by lazy {
-        ScheduleModule.createScreenController(app, appScope, rootShell, settingsRepository)
+        ScheduleModule.createScreenController(app, appScope, rootShell, settingsRepository, deviceMode)
     }
 
     /** Active hours (F12). */
     val scheduleService: ScheduleService by lazy {
-        ScheduleModule.createScheduleService(app, appScope, settingsRepository, screenController, appClock)
+        ScheduleModule.createScheduleService(app, appScope, settingsRepository, screenController, appClock, deviceMode)
     }
 
     /** WorkManager worker factory with every feature's workers. */
@@ -130,7 +130,7 @@ class AppContainer(private val app: Application) {
      */
     fun start() {
         settingsRepository
-        SystemModule.onAppStart(app, appScope, rootShell, settingsRepository)
+        SystemModule.onAppStart(app, appScope, rootShell, settingsRepository, deviceMode)
         photoPool
         weatherRepository
         scheduleService
