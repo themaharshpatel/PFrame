@@ -424,8 +424,9 @@ Workflows live in `.github/workflows/`. `ci.yml` and `release.yml` use JDK 25 (T
   Commit: `type(scope)!: summary`. Types: feat, fix, perf, revert, docs, refactor, test, build,
   ci, chore, style. The scope is optional and uses the feature id (for example
   `feat(F05): ...`). `feat` bumps the minor version, `fix` and `perf` the patch, and `!` marks
-  a breaking change. The changelog shows Features, Bug Fixes, Performance, Reverts and
-  Documentation; the other types are hidden.
+  a breaking change. The changelog shows Features, Bug Fixes, Performance and Reverts; the
+  other types (including `docs`) are hidden, and a hidden type never triggers a release
+  (a visible `docs` section made a docs-only 1.0.1 release PR, #36, closed unmerged).
 - `release.yml` runs on every push to `main`. Job "release-please" opens or updates the release
   PR "chore(main): release X.Y.Z", which bumps `version.txt` and `CHANGELOG.md`. Config is in
   `release-please-config.json` (release type "simple", tags `vX.Y.Z`, `bump-minor-pre-major`
