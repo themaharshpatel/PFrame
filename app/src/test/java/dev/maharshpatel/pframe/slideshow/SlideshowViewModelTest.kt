@@ -273,6 +273,19 @@ class SlideshowViewModelTest {
     }
 
     @Test
+    fun portraitWindowShowsPortraitsAlone() = runTest(dispatcher) {
+        val pool = FakePhotoPool(listOf(portrait("a"), portrait("b")))
+        val vm = viewModel(pool)
+        vm.onWindow(portrait = true)
+        vm.onStart()
+        runCurrent()
+        assertTrue(vm.state.value.current is Frame.Single)
+        assertEquals(listOf("a"), pool.shown)
+        assertFalse("b" in images.loads)
+        vm.onStop()
+    }
+
+    @Test
     fun slowDecodeKeepsCurrentPhotoAndNeverEmitsNull() = runTest(dispatcher) {
         images.delays["p1"] = 25_000
         val vm = viewModel(FakePhotoPool(photos))

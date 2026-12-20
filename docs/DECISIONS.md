@@ -1073,3 +1073,61 @@ frame-size tests pass unchanged.
 - **Previews:** screen previews use `@AllScreensPreview` (frame, phone, tablet).
 - **Robolectric:** `Config.NEWEST_SDK` in 4.18.1 is Android 17 (API 37), used for the
   Android 12+ and 11+ checks; the frame default stays SDK 29.
+## 2026-12-20 · Phones and tablets: F04/F05/F06
+
+Builds on "Phones and tablets: foundations". **The frame behaves as before** (Expanded,
+landscape, 1280×800 decode, same overlay sizes and positions). No shared contract changed.
+
+**F04 images**
+- `CoilImageService.SCREEN_WIDTH/HEIGHT` (1280×800) are gone. The sharp request is sized by a
+  new constructor parameter `screenSize: () -> PixelSize`, default `images.DisplayScreenSize`:
+  the default display's real size on Android 10 (the frame: 1280×800, bars included, as the
+  slideshow is immersive), `WindowManager.maximumWindowMetrics` on Android 11+. It is read on
+  every sharp request, so no configuration-change listener is needed: after a rotation the
+  next request has the new size.
+- The size is also a memory cache key extra (`pframe.screen` = `WxH`), so a bitmap fitted to
+  the old orientation is not reused after a rotation (Coil would otherwise accept a larger
+  cached bitmap). The disk copy is shared. The 64×40 background and disk-only requests are
+  unchanged.
+- In split-screen or freeform windows the decode is the display size, a bit larger than the
+  window; accepted (never larger than the screen, NFR-3 holds).
+- `ImageService` is unchanged; `ImagesModule` uses the default provider.
+
+**F05 slideshow**
+- Rotation: `SlideshowViewModel` outlives activity recreation; the loop stops with the old
+  activity and resumes with the new one without taking a photo (`runLoop` only takes one
+  when nothing is on screen). `RunningSlideshow` now delegates to an internal
+  `SlideshowRunner(vm, ...)` so a test can host it in a recreated activity.
+- Split view (SLD-6) is off in portrait windows (`SlideshowViewModel.onWindow(portrait)`,
+  fed from `LocalWindowSize`): two halves of 205 dp make no sense on a phone held upright,
+  and a portrait photo fills it alone. The frame is always landscape: unchanged.
+- Insets: photos stay full-bleed. The status marks (offline, hint, message, pause icon)
+  keep out of `displayCutout ∪ systemGestures` (`overlays.slideshowSafeInsets()`), but only
+  where the inset is larger than 16 dp, so the frame (insets 0 in immersive mode) is
+  unchanged.
+- `ImmersiveEffect` no longer restores `decorFitsSystemWindows = true` on Android 15+, where
+  `MainActivity` made the window edge to edge; below 15 (the frame) it does, as before.
+- Gestures are unchanged. On gesture-navigation phones the system takes edge swipes first;
+  the slideshow's taps and "swipe down" still work away from the edges (forgiving rule).
+  Needs device.
+
+**F06 overlays**
+- Sizes: `OverlayFormat.textSizes(size, textClass)` multiplies F06's sizes (still picked by
+  the `textSize` setting) by `WindowScale`: Expanded 1 (the frame, unchanged); Medium time
+  0.8, date and weather 0.85, info 0.9; Compact time 0.6, date and weather 0.7, info 0.8.
+  The block margin is 32 dp (Expanded), 24 dp (Medium), 16 dp (Compact). A phone on its side
+  is Compact by `textClass` (short window).
+- Info block width: 60 % of the width on Expanded (unchanged), 50 % on Medium and Compact
+  landscape, the full width on Compact portrait.
+- Compact portrait (phones held upright): blocks on the same edge (top or bottom) stack in
+  one column, clock above the details, each on its corner's side; blocks on opposite edges
+  stay apart. The weather is one line (icon, temperature, then text and range, ellipsized).
+  Corner settings still apply. Split halves on windows smaller than Expanded stack the same
+  way (in a phone-landscape half there is no room side by side).
+- Insets: every edge gets the larger of the block margin and `displayCutout ∪
+  systemGestures` (`OverlayLayer(safeInsets = ...)`, default `slideshowSafeInsets()`). The
+  padding sits inside the area, so the Blur backdrop is still measured on the whole area.
+- Previews use `@AllScreensPreview`.
+- Known and kept (hard rule): on the frame a Large clock beside a long info block, or split
+  view with clock and info on the same edge, can touch, as before this change.
+  `OverlayScreensTest` checks no overlap there only where the frame never overlapped.

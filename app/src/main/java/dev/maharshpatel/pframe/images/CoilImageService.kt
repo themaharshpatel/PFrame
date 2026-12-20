@@ -51,6 +51,8 @@ import java.util.concurrent.ConcurrentHashMap
  * of the same photo download it once: the second request is a disk or memory cache hit.
  *
  * @param allowHardware hardware bitmaps for the sharp photo (on in the app; tests turn it off).
+ * @param screenSize the screen in pixels in the current orientation, read for every sharp
+ *   request (phones and tablets, 2026-12-20; it was a fixed 1280×800).
  * @param timeoutMs time limit of [load] (30 s, section 2 step 5).
  */
 class CoilImageService(
@@ -62,13 +64,15 @@ class CoilImageService(
     private val dispatchers: DispatcherProvider,
     private val allowHardware: Boolean = true,
     private val timeoutMs: Long = LOAD_TIMEOUT_MS,
+    private val screenSize: () -> PixelSize = DisplayScreenSize(context),
 ) : ImageService {
 
     private val locks = KeyedMutex()
     private val prefetching = ConcurrentHashMap<String, Job>()
 
     /**
-     * Loads the preview of [ref] at most 1280×800 with its blurred background.
+     * Loads the preview of [ref] at most screen size (1280×800 on the frame) with its blurred
+     * background.
      * 404 gives [Failure.NotFound]; more than 30 s gives [Failure.Timeout]. A failed
      * background only leaves [LoadedPhoto.background] null.
      */
@@ -174,13 +178,22 @@ class CoilImageService(
         .diskCacheKey(ImageKeys.diskKey(url))
         .bitmapConfig(Bitmap.Config.ARGB_8888)
 
-    internal fun sharpRequest(url: String, memory: CachePolicy): ImageRequest = baseRequest(url)
-        .size(SCREEN_WIDTH, SCREEN_HEIGHT)
-        .scale(Scale.FIT)
-        .precision(Precision.INEXACT)
-        .memoryCachePolicy(memory)
-        .allowHardware(allowHardware)
-        .build()
+    /**
+     * The sharp photo at most the current screen size. The size is also a memory cache key
+     * extra, so after a rotation the photo is decoded again at the new size instead of
+     * reusing a bitmap fitted to the old orientation (the disk copy is reused).
+     */
+    internal fun sharpRequest(url: String, memory: CachePolicy): ImageRequest {
+        val screen = screenSize()
+        return baseRequest(url)
+            .size(screen.width, screen.height)
+            .memoryCacheKeyExtra(SCREEN_KEY_EXTRA, screen.toString())
+            .scale(Scale.FIT)
+            .precision(Precision.INEXACT)
+            .memoryCachePolicy(memory)
+            .allowHardware(allowHardware)
+            .build()
+    }
 
     internal fun backgroundRequest(url: String, radius: Int): ImageRequest = baseRequest(url)
         .size(BACKGROUND_WIDTH, BACKGROUND_HEIGHT)
@@ -218,11 +231,8 @@ class CoilImageService(
     companion object {
         private const val TAG = "images"
 
-        /** Screen size of the frame; the sharp bitmap is never larger (NFR-3). */
-        const val SCREEN_WIDTH = 1280
-
-        /** Screen height of the frame. */
-        const val SCREEN_HEIGHT = 800
+        /** Memory cache key extra holding the screen size of a sharp request. */
+        const val SCREEN_KEY_EXTRA = "pframe.screen"
 
         /** Background bitmap width (blur radii are in pixels at this width). */
         const val BACKGROUND_WIDTH = 64

@@ -8,6 +8,7 @@ import dev.maharshpatel.pframe.core.model.Settings
 import dev.maharshpatel.pframe.core.model.TextSize
 import dev.maharshpatel.pframe.core.model.Units
 import dev.maharshpatel.pframe.core.model.WeatherNow
+import dev.maharshpatel.pframe.core.ui.WindowWidth
 import java.time.DateTimeException
 import java.time.Duration
 import java.time.Instant
@@ -149,6 +150,18 @@ object OverlayFormat {
     }
 
     /**
+     * Text sizes for [size] in a window whose text class is [textClass] (phones and tablets,
+     * 2026-12-20): Expanded (the frame) is [textSizes] unchanged; Medium and Compact scale the
+     * time most and the info lines least, so details stay readable on a phone.
+     */
+    fun textSizes(size: TextSize, textClass: WindowWidth): OverlayTextSizes {
+        val base = textSizes(size)
+        val scale = WindowScale.of(textClass)
+        if (scale == WindowScale.Expanded) return base
+        return OverlayTextSizes(time = base.time * scale.time, date = base.date * scale.date, info = base.info * scale.info)
+    }
+
+    /**
      * Maps a WMO weather code to an icon and text (F06 section 4). [isDay] picks the day or
      * night icon for clear and partly cloudy.
      */
@@ -222,6 +235,36 @@ data class InfoLines(
     /** True when no line is visible. */
     val isEmpty: Boolean
         get() = memoryYears == null && date == null && place == null && people == null && description == null
+}
+
+/**
+ * Size factors of one window text class (phones and tablets, 2026-12-20).
+ *
+ * @property time factor of the time (and AM/PM marker).
+ * @property date factor of the date and weather.
+ * @property info factor of the info lines.
+ * @property marginDp margin of every block from its screen edge.
+ */
+enum class WindowScale(val time: Float, val date: Float, val info: Float, val marginDp: Int) {
+    /** The frame and tablets on their side: today's sizes. */
+    Expanded(1f, 1f, 1f, 32),
+
+    /** Small and upright tablets, wide phones. */
+    Medium(0.8f, 0.85f, 0.9f, 24),
+
+    /** Phones (upright, or on their side: short windows are Compact too). */
+    Compact(0.6f, 0.7f, 0.8f, 16),
+    ;
+
+    /** Lookup. */
+    companion object {
+        /** The scale of [textClass]. */
+        fun of(textClass: WindowWidth): WindowScale = when (textClass) {
+            WindowWidth.Expanded -> Expanded
+            WindowWidth.Medium -> Medium
+            WindowWidth.Compact -> Compact
+        }
+    }
 }
 
 /** Overlay text sizes in sp (F06 section 5). */

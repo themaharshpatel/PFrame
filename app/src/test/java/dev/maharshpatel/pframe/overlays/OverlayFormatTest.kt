@@ -5,6 +5,7 @@ import dev.maharshpatel.pframe.core.model.Settings
 import dev.maharshpatel.pframe.core.model.TextSize
 import dev.maharshpatel.pframe.core.model.Units
 import dev.maharshpatel.pframe.core.model.WeatherNow
+import dev.maharshpatel.pframe.core.ui.WindowWidth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -179,6 +180,25 @@ class OverlayFormatTest {
         assertEquals(OverlayTextSizes(64f, 22f, 16f), OverlayFormat.textSizes(TextSize.Small))
         assertEquals(OverlayTextSizes(88f, 28f, 20f), OverlayFormat.textSizes(TextSize.Medium))
         assertEquals(OverlayTextSizes(112f, 34f, 24f), OverlayFormat.textSizes(TextSize.Large))
+    }
+
+    @Test
+    fun windowClassScalesSizes() {
+        for (size in TextSize.entries) {
+            val base = OverlayFormat.textSizes(size)
+            assertEquals("the frame is unchanged", base, OverlayFormat.textSizes(size, WindowWidth.Expanded))
+            val medium = OverlayFormat.textSizes(size, WindowWidth.Medium)
+            val compact = OverlayFormat.textSizes(size, WindowWidth.Compact)
+            assertTrue(compact.time < medium.time && medium.time < base.time)
+            assertTrue(compact.date < medium.date && medium.date < base.date)
+            assertTrue(compact.info < medium.info && medium.info < base.info)
+        }
+        // The setting still matters on a phone.
+        assertTrue(
+            OverlayFormat.textSizes(TextSize.Large, WindowWidth.Compact).time >
+                OverlayFormat.textSizes(TextSize.Small, WindowWidth.Compact).time,
+        )
+        assertEquals(52.8f, OverlayFormat.textSizes(TextSize.Medium, WindowWidth.Compact).time, 0.01f)
     }
 
     @Test
