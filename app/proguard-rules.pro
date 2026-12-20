@@ -1,4 +1,4 @@
-# PFrame R8 rules (F00 owns this file; features ask in docs/CONTRACT_REQUESTS.md for additions).
+# PFrame R8 rules (F00 owns this file; features ask for additions in their PR).
 
 # kotlinx.serialization: keep generated serializers of @Serializable classes.
 -keepattributes *Annotation*, InnerClasses, Signature, Exceptions

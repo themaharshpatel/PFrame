@@ -210,7 +210,7 @@ class RoomPhotoPool(
         dao.deleteGeneration(generation)
 
         val failure: Failure? = coroutineScope {
-            // SearchPage.total is per page in Immich 3.4 (docs/DECISIONS.md, F02); progress
+            // SearchPage.total is per page in Immich 3.4 (F02, F03 section 2); progress
             // uses the match count when it arrives, else the old pool size.
             val total = async { immich.countMatches(query) }
             var cursor: String? = null

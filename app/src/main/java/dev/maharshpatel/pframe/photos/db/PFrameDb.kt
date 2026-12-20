@@ -17,7 +17,7 @@ import androidx.room.RoomDatabase
  * [generation]; memory rows have the key `mem:<asset id>`, [generation] 0 and survive rebuilds.
  *
  * The primary key is (`id`, `generation`), not `id` alone, so a rebuild can insert the new
- * generation next to the old one and drop it again on failure (decision in `docs/DECISIONS.md`).
+ * generation next to the old one and drop it again on failure (F03 section 1).
  */
 @Entity(
     tableName = "pool_asset",

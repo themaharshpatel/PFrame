@@ -55,8 +55,6 @@ One module, `:app`, root package `dev.maharshpatel.pframe`. Each feature owns a 
 | File | Contents |
 | --- | --- |
 | [docs/specs/INDEX.md](docs/specs/INDEX.md) | Spec entry point, features F00 to F13, requirement traceability |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Where the code differs from a spec, and assumptions checked |
-| [docs/CONTRACT_REQUESTS.md](docs/CONTRACT_REQUESTS.md) | Requested changes to shared contracts |
 | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) | On-device acceptance checklist |
 | [CLAUDE.md](CLAUDE.md) | Architecture rules and conventions for contributors |
 

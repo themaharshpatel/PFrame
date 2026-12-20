@@ -8,7 +8,7 @@ agp = "9.5.3"
 # read the metadata of the pinned libraries (kotlin-stdlib 2.5.0). The compose and
 # serialization compiler plugins below put KGP 2.5.0 on the build classpath, and AGP's
 # built-in Kotlin then uses it. No separate kotlin-android plugin is applied.
-# See docs/DECISIONS.md (2026-12-20).
+# See docs/specs/F00-foundation.md section 1.
 kotlin = "2.5.0"
 ksp = "2.3.16"
 

@@ -50,7 +50,7 @@ object PickerRules {
      * - Include mode: an excluded item is [PickerConflict.AlreadyExcluded].
      * - Exclude mode: an included item is [PickerConflict.AlreadyIncluded], but only while
      *   "All photos" is off. With "All photos" on, the include lists are ignored by the pool
-     *   (`PoolQuery.from`), so they do not block excluding (decision in `docs/DECISIONS.md`).
+     *   (`PoolQuery.from`), so they do not block excluding (F10 section 2).
      */
     fun conflictOf(kind: PickerKind, mode: PickerMode, photos: Settings.Photos, id: String): PickerConflict =
         when (mode) {

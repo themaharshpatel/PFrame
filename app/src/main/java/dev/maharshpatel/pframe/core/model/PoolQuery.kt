@@ -49,8 +49,8 @@ data class PoolQuery(
          *
          * - [Settings.Photos.useAllPhotos] on gives [allPhotos] with no sources.
          * - [Settings.Photos.useAllPhotos] off with no album, person or favorites source also
-         *   gives [allPhotos] (an empty source list would otherwise mean "nothing"; decision in
-         *   `docs/DECISIONS.md`).
+         *   gives [allPhotos] (an empty source list would otherwise mean "nothing"; F00 section
+         *   5).
          * - [Settings.Photos.minRating] outside 1..5 is dropped.
          * - [Settings.Photos.order], memories and refresh hours do not change the query.
          */

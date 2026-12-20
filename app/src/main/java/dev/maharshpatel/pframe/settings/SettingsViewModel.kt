@@ -465,7 +465,7 @@ class SettingsViewModel(
         finish()
     }
 
-    /** Debug "Test crash" (F11 section 8). */
+    /** Debug "Test crash" (F11 section 10). */
     fun testCrash() = platform.throwTestCrash()
 
     // ---- Export and import (F01) ----

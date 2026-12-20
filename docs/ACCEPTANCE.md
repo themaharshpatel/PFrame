@@ -60,7 +60,7 @@ Record each result as: date, build (`versionName` and commit), what was seen, pa
       Pass: janky frames under 5 %. Result: needs frame.
 - [ ] **NFR-5 startup, warm cache.** Slideshow has run before; `scripts/startup.sh`. Pass:
       first photo under 10 s. The first frame is the first cached unshown photo in pool order
-      (`PhotoPool.nextCached()`, DECISIONS "Between Wave 3 and Wave 4"). Result: needs frame.
+      (`PhotoPool.nextCached()`, F05 section 3). Result: needs frame.
 - [ ] **NFR-5 startup, cold.** `adb shell pm clear dev.maharshpatel.pframe`, run setup, finish.
       Pass: first photo under 20 s after Finish. Result: needs frame.
 - [ ] **NFR-7 network.** `scripts/wifi-toggle.sh` (20 toggles over about an hour). Pass: no
@@ -68,9 +68,9 @@ Record each result as: date, build (`versionName` and commit), what was seen, pa
 - [ ] **NFR-13 update keeps settings.** With setup done, `scripts/install.sh` a newer build.
       Pass: no setup, same settings and secrets. Result: needs frame.
 
-## 3. Frame checks collected from the feature specs and DECISIONS
+## 3. Frame checks collected from the feature specs
 
-Each comes from a spec's on-device section or a DECISIONS "needs frame" entry.
+Each comes from a spec's on-device section or a "needs frame" fact in a spec.
 
 ### F00 foundation
 - [ ] APK installs, opens to setup; every route opens. Result: needs frame.
@@ -223,7 +223,7 @@ acceptance: P0 rows still need the Frame tick.
 | SLD-4 Fit with blurred fill | P0 | ✓ | `CoilImageServiceTest` (background for FitBlur), `StackBlurTest` | needs frame |
 | SLD-5 No motion while shown | P0 | — | visual; only on the frame | needs frame |
 | SLD-6 Split view for portraits | P1 | ✓ | `SlideshowViewModelTest` (portrait pairing rules), `OverlayLayerTest.splitView…` | needs frame |
-| SLD-7 Upright by EXIF | P0 | — | server-side rotation (DECISIONS F04); needs the EXIF 6 photo on the frame | needs frame |
+| SLD-7 Upright by EXIF | P0 | — | server-side rotation (F04 section 2); needs the EXIF 6 photo on the frame | needs frame |
 | SLD-8 Prefetch, never blank | P0 | ✓ | `CoilImageServiceTest.prefetch…`, `SlideshowViewModelTest.slowDecodeKeepsCurrentPhotoAndNeverEmitsNull` | needs frame |
 | SLD-9 Shuffle (newest first P2) | P1 | ✓ | `RoomPhotoPoolTest` (cycles, newest first) | needs frame |
 | OVL-1 to OVL-6 Overlays | P0/P1 | ✓ (content; readability needs frame) | `OverlayFormatTest`, `OverlayLayerTest` | needs frame |

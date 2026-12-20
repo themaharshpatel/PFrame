@@ -22,7 +22,7 @@ fun signingProp(name: String): String? =
 android {
     namespace = "dev.maharshpatel.pframe"
     // 37.1 is the lowest that the pinned AndroidX, Compose and OkHttp releases accept, and is
-    // installed locally (docs/DECISIONS.md).
+    // installed locally (F00 spec section 1).
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

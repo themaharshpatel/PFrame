@@ -20,10 +20,9 @@ frame's address from `$FRAME`; never hard-code it.
 
 - `docs/specs/INDEX.md`: the spec entry point. It lists features F00 to F13, which package each
   owns, and the requirement traceability. Each `docs/specs/Fnn-*.md` is one feature's spec.
-- `docs/DECISIONS.md`: every place the code differs from a spec, and every assumption
-  checked. Read it before changing a feature; add a dated section at the end when you decide
-  something.
-- `docs/CONTRACT_REQUESTS.md`: requested changes to shared contracts, and how each was resolved.
+- The specs describe the code as it is. Read a feature's spec before changing it; when you
+  change behaviour or decide something, update that spec in the same PR. Facts not yet
+  checked on the frame are marked "needs frame".
 - `docs/ACCEPTANCE.md`: on-device checklist (all items "needs frame" until run on the frame).
 
 Root package `dev.maharshpatel.pframe`, one module `:app`. Each feature owns a package:
@@ -36,7 +35,7 @@ manifest and the build files.
 
 - **Shared contracts are frozen.** Types are in `core.model` and interfaces in
   `core.contracts` (with in-memory fakes in `core.contracts.fakes`). Changing one means
-  recording it in `docs/DECISIONS.md` and updating every implementer and caller. Prefer
+  updating F00's spec and every implementer and caller. Prefer
   adding an interface member with a default body.
 - **Wiring:** `AppContainer` builds every service lazily by calling `<Feature>Module.create...`.
   Classes get dependencies through constructor parameters and never reach into the

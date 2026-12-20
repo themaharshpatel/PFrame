@@ -1,13 +1,14 @@
 # PFrame tech specs: index
 
 PFrame is a native Kotlin and Jetpack Compose Immich photo frame app for one rooted Android 10
-frame (armeabi-v7a, 1280×800). It talks to Immich v3.4.2 directly with an API key; no
-ImmichFrame server and no WebView.
+frame (armeabi-v7a, 1280×800), which also runs on phones and tablets. It talks to Immich
+v3.4.2 directly with an API key; no ImmichFrame server and no WebView.
 
 This folder is the full tech spec, split by feature so several Claude Code agents can build
-it in parallel. This index is the entry point: it says what each spec covers, the order to
-build them in, the rules every agent follows, and which spec implements each product
-requirement.
+it in parallel. Each feature spec describes what the code does now: when the code has to
+differ from a spec, the spec is changed in the same PR. This index is the entry point: it
+says what each spec covers, the order to build them in, the rules every agent follows, and
+which spec implements each product requirement.
 
 | Source | Link |
 | --- | --- |
@@ -15,14 +16,14 @@ requirement.
 | Device notes | [Calendar frame ZN-DP1002C notes](https://claude.ai/artifact/Cwk3VkQPGU56Lr18DGfwHH) |
 | Earlier single-doc tech spec | [PFrame: Tech Spec](https://claude.ai/artifact/5NBFd37yb43besfCTEQAb1) (superseded by this folder; its content is carried into F00 and F02) |
 
-As of 2026-12-19.
+As of 2026-12-20.
 
-**Phones and tablets (2026-12-20):** PFrame now also runs on phones and tablets (any
-rotation, 64-bit, targetSdk 37). Kiosk behaviour (boot start, watchdog, crash restart, Home
-app, root screen off, landscape lock) runs only in "Dedicated frame mode", which is on with
-root, so the frame behaves as before. Layout and type follow `core.ui.LocalWindowSize`. See
-`docs/DECISIONS.md` "Phones and tablets" and F00 sections 1, 4, 5, 6 and 8; the specs below
-still describe the frame unless they say otherwise.
+**Phones and tablets:** PFrame runs on phones and tablets too (any rotation, 64-bit,
+targetSdk 37). Kiosk behaviour (boot start, watchdog, crash restart, Home app, root screen
+off, landscape lock) runs only in "Dedicated frame mode", which is on with root, so the
+frame behaves as if phones did not exist. Layout and type follow `core.ui.LocalWindowSize`
+(F00 sections 4, 5 and 8; F11 section 6). Each spec says where phones and tablets differ;
+everything else applies to all devices.
 
 ## 1. Feature specs
 
@@ -93,15 +94,19 @@ feature may start early on fakes, but it merges only after its dependencies.
 1. Read this index, [F00](F00-foundation.md) (ground rules and contracts), then your own
    spec. Read another feature's spec only to understand an interface you call.
 2. Edit only the packages your feature owns (table above), your
-   `res/values/strings_<feature>.xml`, your `res/drawable/<feature>_*` files, your
-   `<Feature>Module` body, and tests under your packages. Never edit `core.model`,
-   `core.contracts`, `AppContainer`, the manifest or build files (F00 owns them).
-3. If you need a change to a shared contract, stop and write the request in
-   `docs/CONTRACT_REQUESTS.md` (what, why, who is affected). Do not change it yourself.
+   `res/values/strings_<package>.xml`, your `res/drawable/<package>_*` files, your
+   `<Feature>Module` body, your own spec, and tests under your packages. Never edit
+   `core.model`, `core.contracts`, `AppContainer`, the manifest or build files (F00 owns
+   them).
+3. If you need a change to a shared contract, stop and say so in your PR (what, why, who is
+   affected). Do not change it yourself. The orchestrator, as F00's owner, makes the change,
+   updates F00's spec and every implementer and caller. Prefer an interface member with a
+   default body.
 4. Use only the allowed libraries in F00. Anything else: stop and ask.
-5. Facts marked **assumption** in a spec must be checked (on the frame, against the Immich
-   OpenAPI file, or by a live call) before code depends on them. Record the result in
-   `docs/DECISIONS.md` with the date.
+5. A fact a spec marks **needs frame** (or that no spec states) must be checked (on the
+   frame, against the Immich OpenAPI file or server source, or by a live call) before code
+   depends on it. Write the result into your spec. Anything that can only be checked on the
+   frame goes in your spec's on-device checks and in `docs/ACCEPTANCE.md`.
 6. Git: work only in your own git worktree, on your own branch `feat/F<nn>-<short-name>`,
    created from the latest `main`. Commit and push only that branch. Never commit to,
    push to, rebase, merge into or delete `main` or any other agent's branch, and never
@@ -109,11 +114,12 @@ feature may start early on fakes, but it merges only after its dependencies.
    branch.
 7. Pull request: when done, push your branch and open a PR to `main` with the local GitHub
    CLI: `gh pr create --base main --head feat/F<nn>-<short-name> --title "F<nn>: <feature name>"`
-   with a body that has: what you built, spec sections covered, tests added, assumptions
-   checked and their results, on-device checks (or "needs frame"), and any
-   `docs/CONTRACT_REQUESTS.md` entries. Fix review comments by pushing to the same branch.
+   with a body that has: what you built, spec sections covered, spec changes, tests added,
+   facts checked and their results, on-device checks (or "needs frame"), and any contract
+   change you need. Fix review comments by pushing to the same branch.
    Do not merge your own PR.
-8. Done means: everything in your spec's Tests section exists and passes;
+8. Done means: your spec describes what you built; everything in its Tests section exists
+   and passes;
    `./gradlew assembleDebug testDebugUnitTest lintDebug` passes on your branch; your
    `<Feature>Module` returns the real implementation; and your PR is open with the body
    above.
@@ -133,8 +139,8 @@ Put this folder in the repo at `docs/specs/`, then give the main Claude Code ses
 > branch. Merge passing PRs into `main` in table order with `gh pr merge <n> --squash`, run
 > `./gradlew assembleDebug testDebugUnitTest lintDebug` on `main`, then start the next wave.
 > Feature agents never merge; only you, the orchestrator, merge into `main`.
-> Collect `docs/CONTRACT_REQUESTS.md` entries between waves and resolve them yourself as F00's
-> owner before the next wave starts.
+> Collect the contract changes PRs ask for between waves and make them yourself as F00's
+> owner (code and F00's spec) before the next wave starts.
 
 Per-agent prompt (replace `<Fnn>`):
 
@@ -144,8 +150,7 @@ Per-agent prompt (replace `<Fnn>`):
 > your own branch and worktree. Code against the interfaces in `core.contracts`; use fakes
 > for anything not yet merged. When all tests in your spec pass, push your branch and open
 > a PR to `main` with `gh pr create` as rule 7 says, then reply with the PR link and a short
-> summary: what you built, assumptions you checked and their results, anything left for
-> the frame.
+> summary: what you built, facts you checked and their results, anything left for the frame.
 
 ## 5. Requirement traceability
 
@@ -221,16 +226,20 @@ Two small fixes for the product spec: its settings catalog still says Location d
 "Automatic" (now "not set", since location is typed in), and the Custom headers row cites
 CON-3, which no longer exists (should be CON-2).
 
-## 7. Assumptions to check (collected from all specs)
+## 7. Checked facts and what still needs the frame
 
-| Assumption | Checked in |
-| --- | --- |
-| Kotlin version bundled with AGP 9.5; compileSdk 36 installed; targetSdk 29 accepted | F00 |
-| Log folder under `Android/data` is pullable without root on this frame | F00 |
-| `/server/ping` shape; `or` branch semantics; `personIds.none`; `size` 1000; `assets.total` | F02 |
-| Immich error body shape (`message`, `error`, `statusCode`) | F02 |
-| `preview` images are already upright | F04 |
-| `cmd role` / `cmd package set-home-activity` syntax on this build | F11 |
-| `dumpsys deviceidle whitelist` helps alarms on Android Go | F11 |
-| Auto-brightness curve | F12 |
-| Pool size estimate (100 000 photos about 10 MB) | F03 |
+| Fact | Result | Spec |
+| --- | --- | --- |
+| Kotlin version bundled with AGP 9.5 | 2.2, too old for the pinned libraries; Kotlin 2.5.0 through the compiler plugins | F00 §1 |
+| compileSdk | 37.1 (the pinned libraries need it) | F00 §1 |
+| Log folder under `Android/data` pullable without root | needs frame | F00 §7 |
+| Immich `or` branches, `personIds.none`, `size` 1000, `/server/ping` | hold (v3.4.2 source) | F02 §3 |
+| Immich `assets.total` counts every match | does not hold; counting uses `/search/statistics` | F02 §3, §6 |
+| Immich error body shape | `{"message": ...}` only; a real 401 capture needs frame | F02 §4 |
+| Hidden people come back with `isHidden: true` | needs frame | F02 §8 |
+| `preview` images are already upright | holds (v3.4.2 source); EXIF 6 photo needs frame | F04 §2 |
+| Pool size for 100 000 photos | 16 MB per generation, about 32 MB at rebuild peak; build time needs frame | F03 §1 |
+| Open-Meteo response and error shapes | hold (live calls); `timezone` must always be sent | F07 §1 |
+| `cmd role` / `set-home-activity` syntax, Doze whitelist, `appops`, `su -c id` | needs frame | F11 §10 |
+| Auto-brightness curve, `KEYCODE_SLEEP`, exact alarm with screen off, no keyguard, light sensor | needs frame | F12 §5 |
+| Long swipe down from below the top 15 % | needs frame | F05 §10 |
