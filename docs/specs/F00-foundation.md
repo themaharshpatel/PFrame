@@ -427,7 +427,11 @@ Workflows live in `.github/workflows/`. Both use JDK 25 (Temurin) and `gradle/ac
   `pframe.key.password` properties. The keystore is decoded to the runner's temp dir and
   removed afterwards. If `PFRAME_KEYSTORE_BASE64` is missing the release fails; it never
   publishes an unsigned APK.
-- First CI run and first tagged release: **not yet run**.
+- A `@GraphicsMode(NATIVE)` test whose first `Bitmap` would be made off the test thread (for
+  example in a Coil fetcher) must first touch native graphics on the test thread in `@Before`.
+  Otherwise, on the Linux runner, Robolectric's native runtime aborts the test JVM during JNI
+  setup (`JniConstants: Class not found: java/nio/ShortBuffer`). See `CoilImageServiceTest`.
+- First CI run: passed on PR #30. First tagged release: **not yet run**.
 
 ## 11. Done when
 
