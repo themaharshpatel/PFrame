@@ -16,6 +16,18 @@ Tests are JVM only (JUnit 4, Robolectric at SDK 29, MockWebServer over HTTPS, Tu
 in-memory Room). There are no instrumented tests. Frame scripts are in `scripts/` and read the
 frame's address from `$FRAME`; never hard-code it.
 
+## Delegation (token budget)
+
+The main session (Opus) plans, decides and reviews; it delegates the rest to the project
+subagents in `.claude/agents/`. This is a standing request to use them:
+
+- Finding files, symbols, call sites or spec sections: `scout` (Haiku). Read at most about
+  3 files yourself; ask `scout` for anything wider.
+- Writing or changing code and tests: `coder` (Sonnet), with the goal, files and spec section.
+- Updating `docs/specs` or `docs/ACCEPTANCE.md` after a change: `doc-writer` (Haiku).
+- Running the gradle gate or long commands: `runner` (Haiku).
+- Review the `git diff` from `coder` and `doc-writer` yourself before committing.
+
 ## Where things are
 
 - `docs/specs/INDEX.md`: the spec entry point. It lists features F00 to F13, which package each
@@ -84,3 +96,13 @@ manifest and the build files.
 
 `main` stays green. Work on a `feat/...` or `chore/...` branch, open a PR with `gh`, and
 squash-merge. Don't tag `v1.0.0` until `docs/ACCEPTANCE.md` passes on the frame.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- When graphify-out/graph.json exists, use the graph before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. For a precise structural lookup, run a terse `file:line` command — `graphify def NAME`, `graphify callers NAME` / `graphify callees NAME` (add `--depth 3` for callers of callers), `graphify chain FROM TO`, `graphify importers FILE`, `graphify tests NAME`, or `graphify outline FILE`; `callers` already cross-checks with rg, so do not grep again to confirm. Use `graphify query "<question>"` for a broad question about how a feature spans files. Read raw files only for the lines these commands point to. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
