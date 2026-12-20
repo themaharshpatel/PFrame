@@ -3,6 +3,18 @@
 Release notes for PFrame, newest first. New entries are written by release-please from the
 Conventional Commit PR titles; `versionCode` is major×10000 + minor×100 + patch.
 
+## [1.0.0](https://github.com/themaharshpatel/PFrame/compare/v0.1.0...v1.0.0) (2026-12-20)
+
+
+### Bug Fixes
+
+* **F11:** support AOSP su (su 0 sh -c) alongside su -c ([#32](https://github.com/themaharshpatel/PFrame/issues/32)) ([d0599ca](https://github.com/themaharshpatel/PFrame/commit/d0599cae1887a5ed12b95fe68ab6515b0026800e))
+
+
+### Documentation
+
+* record frame acceptance results of 2026-12-20 ([#34](https://github.com/themaharshpatel/PFrame/issues/34)) ([a5474bb](https://github.com/themaharshpatel/PFrame/commit/a5474bb30d58859536a78ad350de5cd9eeb44a82))
+
 ## 1.0.0 highlights
 
 First release: a native Kotlin and Jetpack Compose Immich photo frame for the ZN-DP1002C
