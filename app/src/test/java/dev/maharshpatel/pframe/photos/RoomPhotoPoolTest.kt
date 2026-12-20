@@ -393,6 +393,20 @@ class RoomPhotoPoolTest {
     }
 
     @Test
+    fun `nextCached returns the first cached unshown photo in order, or null`() = runTest {
+        val h = harness()
+        h.immich.photos = photos(50)
+        h.pool.rebuild("test")
+        runCurrent()
+        assertNull(h.pool.nextCached())
+        val order = h.pool.peekNext(50).map { it.id }
+        h.images.cached += setOf(order[7], order[30])
+        assertEquals(order[7], h.pool.nextCached()?.id)
+        h.pool.markShown(order[7])
+        assertEquals(order[30], h.pool.nextCached()?.id)
+    }
+
+    @Test
     fun `offline clears after the next successful call`() = runTest {
         val h = harness()
         h.goOffline()

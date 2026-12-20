@@ -529,6 +529,28 @@ class RoomPhotoPool(
         }
     }
 
+    /**
+     * First cached photo among the next [STARTUP_CACHE_SCAN] unshown photos of this cycle, or
+     * the forward back-stack entry if it is cached (NFR-5, first frame after start).
+     */
+    override suspend fun nextCached(): PhotoRef? = selectMutex.withLock {
+        if (cursor < history.size - 1) {
+            val forward = history[cursor + 1]
+            return@withLock if (images.isCached(forward.id)) forward else null
+        }
+        io {
+            val ctx = ctx()
+            var offset = 0
+            while (offset < STARTUP_CACHE_SCAN) {
+                val batch = dao.unshown(ctx.generation, ctx.today, ctx.cycle, ctx.withMemories, OFFLINE_BATCH, offset)
+                if (batch.isEmpty()) break
+                batch.firstOrNull { images.isCached(it.realId) }?.let { return@io it.toRef() }
+                offset += OFFLINE_BATCH
+            }
+            null
+        }
+    }
+
     /** Photo before the one on screen, from the back stack (max 50). */
     override suspend fun previous(): PhotoRef? = selectMutex.withLock {
         if (cursor <= 0) return@withLock null
@@ -658,6 +680,7 @@ class RoomPhotoPool(
 
         private const val BATCH = 1000
         private const val OFFLINE_BATCH = 20
+        private const val STARTUP_CACHE_SCAN = 200
         private val MEMORY_RETRY_MINUTES = longArrayOf(1, 5, 15, 60)
 
         /**

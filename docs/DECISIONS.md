@@ -772,3 +772,18 @@ Decisions that differ from the spec or fill a gap:
 memory); Wi-Fi off 10 minutes (offline mark, keeps going from cache, recovers by itself); the
 three tap zones and the swipe down with a finger; immersive mode staying hidden after a
 transient swipe.
+
+## 2026-12-20 · Orchestrator · Between Wave 3 and Wave 4
+
+- `PhotoPool.nextCached()` added (see CONTRACT_REQUESTS "F05 · First frame from cache"). The
+  slideshow's first frame after start is the first cached unshown photo in pool order, not the
+  newest cached one; F13 measures NFR-5 against this.
+- `AppShellTest` initialises a test WorkManager (CONTRACT_REQUESTS "F09 · AppShellTest container").
+- Accepted F05's section 8 change: with no server configured the slideshow shows "No server is
+  set up. Tap to set up." instead of redirecting by itself. `setup` is already the start route
+  when no server is configured, so this covers Home pressed during setup.
+- Follow-ups for F13 (not blocking): F02 `core.net.ServerUrls.normalize` and F01
+  `core.store.ServerUrl.normalize` are two copies of one rule; F08 and F09 each have a header
+  editor and Test connection lines, and F10 `pickers.failureText` copies F08's texts; lint
+  `UseKtx` warning in `images/BlurTransformation.kt`.
+
