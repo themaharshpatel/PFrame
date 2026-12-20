@@ -19,16 +19,6 @@ val userGradleProperties = Properties().apply {
 fun signingProp(name: String): String? =
     (findProperty(name) as String?) ?: userGradleProperties.getProperty(name)
 
-// CI sets -Ppframe.testJavaVersion=21 because Robolectric's native runtime crashes under JDK 25
-// on Linux. Unset locally: unit tests run on the Gradle JDK.
-(findProperty("pframe.testJavaVersion") as String?)?.let {
-    val n = it.toIntOrNull()?.takeIf { v -> v > 0 }
-        ?: throw GradleException("pframe.testJavaVersion must be a positive integer, got '$it'")
-    tasks.withType<Test>().configureEach {
-        javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(n)) })
-    }
-}
-
 android {
     namespace = "dev.maharshpatel.pframe"
     // 37.1 is the lowest that the pinned AndroidX, Compose and OkHttp releases accept, and is

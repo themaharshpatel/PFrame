@@ -427,10 +427,6 @@ Workflows live in `.github/workflows/`. Both use JDK 25 (Temurin) and `gradle/ac
   `pframe.key.password` properties. The keystore is decoded to the runner's temp dir and
   removed afterwards. If `PFRAME_KEYSTORE_BASE64` is missing the release fails; it never
   publishes an unsigned APK.
-- Unit tests in CI run on JDK 21 (the optional `pframe.testJavaVersion` property sets every
-  `Test` task's launcher; unset locally, where tests run on the Gradle JDK). Under JDK 25 on
-  the Linux runner, Robolectric's native runtime aborts (`JniConstants: Class not found:
-  java/nio/ShortBuffer`) before any test runs.
 - First CI run and first tagged release: **not yet run**.
 
 ## 11. Done when
