@@ -191,7 +191,10 @@ Phone and tablet checks (Android 14+ phone without root, a tablet):
 - [x] `CHANGELOG.md`, newest first, written by release-please.
 - [x] Release build has no fakes: `app.NoFakesInReleaseTest` (JVM).
 - [x] `./gradlew assembleRelease` with the owner's keystore gives a signed `app-release.apk`. Result: 2026-12-20, release 1.0.0 (versionCode 1, targetSdk 37), main + #32 su fix. Pass (agent-measured): v2-signed, same signer as the installed app (updates install over it).
-- [ ] Merge the `Release-As: 1.0.0` commit after every line above passes; this creates tag `v1.0.0` and the signed APK on the release. Not done.
+- [x] Merge the `Release-As: 1.0.0` commit after every line above passes; this creates tag `v1.0.0` and the signed APK on the release.
+      Result: 2026-12-20, merged in #34; release PR #33 tagged `v1.0.0` and the release workflow
+      attached the signed `pframe-1.0.0.apk` (versionCode 10000), installed on the frame over the test build
+      with settings kept and root granted.
 
 ## 5. Requirement traceability
 
