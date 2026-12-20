@@ -1,7 +1,15 @@
 package dev.maharshpatel.pframe.overlays
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -12,10 +20,13 @@ import androidx.compose.runtime.setValue
 import dev.maharshpatel.pframe.core.contracts.fakes.SampleData
 import dev.maharshpatel.pframe.core.model.Corner
 import dev.maharshpatel.pframe.core.model.OverlayStyle
+import dev.maharshpatel.pframe.core.model.OverlayTextColor
 import dev.maharshpatel.pframe.core.model.PhotoDetail
 import dev.maharshpatel.pframe.core.model.Settings
 import dev.maharshpatel.pframe.core.model.Units
 import dev.maharshpatel.pframe.core.model.WeatherNow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,8 +75,108 @@ class OverlayLayerTest {
         show(weather = weather)
         compose.onNodeWithTag(OverlayTags.WEATHER_ROW).assertExists()
         compose.onNodeWithText("18°C").assertExists()
-        compose.onNodeWithText("Partly cloudy").assertExists()
-        compose.onNodeWithText("H 21° L 12°").assertExists()
+        compose.onNodeWithText("Partly cloudy · H 21° L 12°").assertExists()
+    }
+
+    @Test
+    fun weatherShowsOnTwoLines() {
+        show(weather = weather)
+        compose.onNodeWithTag(OverlayTags.WEATHER_ICON, useUnmergedTree = true).assertExists()
+        val now = compose.onNodeWithTag(OverlayTags.WEATHER_NOW).getBoundsInRoot()
+        val detail = compose.onNodeWithTag(OverlayTags.WEATHER_DETAIL).getBoundsInRoot()
+        assertTrue("line 2 under line 1", detail.top >= now.bottom)
+        compose.onNodeWithTag(OverlayTags.WEATHER_NOW).assert(hasAnyDescendant(hasText("18°C")))
+    }
+
+    @Test
+    fun everyInfoLineHasItsIcon() {
+        val full = detail.copy(people = listOf("Ana"), description = "Beach day")
+        show(
+            weather = null,
+            settings = Settings.Overlays(photoPeople = true, photoDescription = true),
+            details = OverlayDetails.Single(OverlayPhoto(full, yearsAgo = 2)),
+        )
+        for (tag in listOf(
+            OverlayTags.ICON_MEMORY,
+            OverlayTags.ICON_DATE,
+            OverlayTags.ICON_PLACE,
+            OverlayTags.ICON_PEOPLE,
+            OverlayTags.ICON_DESCRIPTION,
+        )) {
+            compose.onNodeWithTag(tag, useUnmergedTree = true).assertExists()
+        }
+    }
+
+    @Test
+    fun hiddenInfoLinesHaveNoIcon() {
+        show(
+            weather = null,
+            settings = Settings.Overlays(photoPlace = false),
+            details = OverlayDetails.Single(OverlayPhoto(detail, yearsAgo = null)),
+        )
+        compose.onNodeWithTag(OverlayTags.ICON_DATE, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(OverlayTags.ICON_PLACE, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(OverlayTags.ICON_MEMORY, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(OverlayTags.ICON_PEOPLE, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun iconsStayAtLineStartInRightCorners() {
+        show(weather = null, settings = Settings.Overlays(infoCorner = Corner.BottomRight))
+        val icon = compose.onNodeWithTag(OverlayTags.ICON_PLACE, useUnmergedTree = true).getBoundsInRoot()
+        val text = compose.onNodeWithText("Lisbon, Portugal").getBoundsInRoot()
+        assertTrue("icon left of its text", icon.right <= text.left)
+    }
+
+    private fun flatBitmap(color: Color): ImageBitmap {
+        val image = ImageBitmap(64, 40)
+        Canvas(image).drawRect(Rect(0f, 0f, 64f, 40f), Paint().apply { this.color = color })
+        return image
+    }
+
+    private fun inkOf(tag: String): OverlayInk =
+        compose.onNodeWithTag(tag).fetchSemanticsNode().config[OverlayInkKey]
+
+    @Test
+    fun whiteSettingKeepsWhiteText() {
+        val bright = flatBitmap(Color(0xFFBFBFBF))
+        show(
+            weather = weather,
+            settings = Settings.Overlays(textColor = OverlayTextColor.White, style = OverlayStyle.None),
+            details = OverlayDetails.Single(OverlayPhoto(detail, null, bright)),
+        )
+        assertEquals(OverlayInk.White, inkOf(OverlayTags.CLOCK_BLOCK))
+        assertEquals(OverlayInk.White, inkOf(OverlayTags.INFO_BLOCK))
+    }
+
+    @Test
+    fun autoWithoutBackgroundKeepsWhiteText() {
+        show(weather = weather, settings = Settings.Overlays(textColor = OverlayTextColor.Auto))
+        assertEquals(OverlayInk.White, inkOf(OverlayTags.CLOCK_BLOCK))
+    }
+
+    @Test
+    fun autoPicksDeepInkOnBrightPhotoAndLightInkOnDarkPhoto() {
+        var photo by mutableStateOf(OverlayPhoto(detail, null, flatBitmap(Color(0xFFBFBFBF))))
+        compose.setContent {
+            OverlayLayer(
+                Settings.Overlays(textColor = OverlayTextColor.Auto, style = OverlayStyle.None),
+                Units.Metric,
+                now,
+                weather,
+                OverlayDetails.Single(photo),
+            )
+        }
+        compose.waitForIdle()
+        val bright = inkOf(OverlayTags.CLOCK_BLOCK)
+        assertTrue("deep text on bright photo", OverlayColors.luminance(bright.text) < 0.1f)
+        assertEquals(Rgb.White, bright.shadow)
+
+        photo = OverlayPhoto(detail, null, flatBitmap(Color(0xFF101830)))
+        compose.waitForIdle()
+        val dark = inkOf(OverlayTags.INFO_BLOCK)
+        assertTrue("light text on dark photo", OverlayColors.luminance(dark.text) > 0.6f)
+        assertEquals(Rgb.Black, dark.shadow)
     }
 
     @Test
