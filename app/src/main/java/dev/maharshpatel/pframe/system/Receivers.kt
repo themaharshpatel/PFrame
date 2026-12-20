@@ -6,6 +6,7 @@ import android.content.Intent
 import dev.maharshpatel.pframe.app.appContainer
 import dev.maharshpatel.pframe.core.contracts.SettingsRepository
 import dev.maharshpatel.pframe.core.log.Log
+import dev.maharshpatel.pframe.core.model.RootStatus
 import dev.maharshpatel.pframe.core.model.Settings
 import dev.maharshpatel.pframe.core.model.SettingsLimits
 import kotlinx.coroutines.launch
@@ -13,7 +14,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** What [BootReceiver] does (F11 section 3). */
 sealed interface BootAction {
-    /** Autostart is off, or PFrame is Home (Android opens it itself). */
+    /** Autostart is off, PFrame is Home (Android opens it itself), or not in frame mode. */
     data object None : BootAction
 
     /** Delay 0: start at once. */
@@ -23,11 +24,29 @@ sealed interface BootAction {
     data class StartAfter(val seconds: Int) : BootAction
 }
 
-/** Boot decision as a pure function of (startOnBoot, isHome, delay). Delay is clamped to 0..60. */
-fun bootAction(startOnBoot: Boolean, isHome: Boolean, delaySec: Int): BootAction {
-    if (!startOnBoot || isHome) return BootAction.None
+/**
+ * Boot decision as a pure function of (startOnBoot, isHome, delay, frame mode). Delay is
+ * clamped to 0..60. Outside frame mode (phones and tablets) the app is never started.
+ */
+fun bootAction(startOnBoot: Boolean, isHome: Boolean, delaySec: Int, frameMode: Boolean = true): BootAction {
+    if (!frameMode || !startOnBoot || isHome) return BootAction.None
     val delay = delaySec.coerceIn(SettingsLimits.BOOT_DELAY_SEC)
     return if (delay == 0) BootAction.StartNow else BootAction.StartAfter(delay)
+}
+
+/**
+ * The boot decision from loaded [settings], the root status now and the saved last probe
+ * result (the same rule as `AndroidDeviceMode`): frame mode is decided first, so outside
+ * frame mode [isHome] is not even asked.
+ */
+fun bootAction(settings: Settings, root: RootStatus, lastRoot: RootStatus, isHome: () -> Boolean): BootAction {
+    val frameMode = FrameModeRule.isActive(settings.system.frameMode, root, lastRoot)
+    return bootAction(
+        startOnBoot = settings.system.startOnBoot,
+        isHome = frameMode && isHome(),
+        delaySec = settings.system.bootDelaySec,
+        frameMode = frameMode,
+    )
 }
 
 /** Reads settings once with a 5 s timeout; defaults on timeout (F11 section 3 step 5). */
@@ -54,17 +73,20 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 (container.watchdog as? AndroidAppWatchdog)?.onBoot()
                 val settings = container.settingsRepository.loadOrDefaults()
-                val action = bootAction(
-                    startOnBoot = settings.system.startOnBoot,
-                    isHome = container.homeRole.isHome(),
-                    delaySec = settings.system.bootDelaySec,
-                )
+                val rootShell = container.rootShell
+                val lastRoot = SharedPrefsLastRootStore(context)
+                // Auto with nothing known yet (first boot after an update): ask root once.
+                FrameModeGate({ rootShell.status.value }, { lastRoot.last }, { rootShell.probe() })
+                    .isActiveProbing(settings)
+                val action = bootAction(settings, rootShell.status.value, lastRoot.last) { container.homeRole.isHome() }
                 Log.i(TAG, "Boot: $action")
                 when (action) {
                     BootAction.None -> Unit
-                    BootAction.StartNow -> AppLauncher(context.applicationContext, container.rootShell).launch(LaunchReason.Boot)
-                    is BootAction.StartAfter ->
-                        AlarmManagerLaunchAlarms(context.applicationContext).set(LaunchReason.Boot, action.seconds * 1_000L)
+                    BootAction.StartNow -> AppLauncher(context.applicationContext, rootShell).launch(LaunchReason.Boot)
+                    is BootAction.StartAfter -> AlarmManagerLaunchAlarms(
+                        context.applicationContext,
+                        SystemModule.alarmSetter(context, container.deviceMode),
+                    ).set(LaunchReason.Boot, action.seconds * 1_000L)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Boot start failed", e)

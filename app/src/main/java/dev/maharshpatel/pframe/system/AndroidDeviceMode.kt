@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import androidx.core.content.edit
 import dev.maharshpatel.pframe.core.contracts.DeviceMode
+import dev.maharshpatel.pframe.core.model.FrameMode
 import dev.maharshpatel.pframe.core.model.RootStatus
 import dev.maharshpatel.pframe.core.model.Settings
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +34,51 @@ class SharedPrefsLastRootStore(context: Context) : LastRootStore {
 
     private companion object {
         const val KEY = "lastRootStatus"
+    }
+}
+
+/** The frame mode rule, shared by [AndroidDeviceMode], [BootReceiver] and the watchdog. */
+object FrameModeRule {
+    /** [mode] applied to [root], or to [lastRoot] while root has not been probed in this process. */
+    fun isActive(mode: FrameMode, root: RootStatus, lastRoot: RootStatus): Boolean =
+        mode.isActive(if (root == RootStatus.Unknown) lastRoot else root)
+}
+
+/**
+ * Frame mode for code that has its own (loaded) settings, such as receivers in a fresh
+ * process, where `DeviceMode.frameModeActive` may still be built from default settings.
+ *
+ * @param rootStatus current root status.
+ * @param lastRoot saved last probe result.
+ * @param probe probes root.
+ */
+class FrameModeGate(
+    private val rootStatus: () -> RootStatus,
+    private val lastRoot: () -> RootStatus,
+    private val probe: suspend () -> Unit,
+) {
+    /** Frame mode with [settings] and what is known about root now. */
+    fun isActive(settings: Settings): Boolean =
+        FrameModeRule.isActive(settings.system.frameMode, rootStatus(), lastRoot())
+
+    /**
+     * Like [isActive], but when `Auto` has nothing to go on (root not probed in this process
+     * and never saved, for example the first boot after an update) it probes root first.
+     */
+    suspend fun isActiveProbing(settings: Settings): Boolean {
+        if (settings.system.frameMode == FrameMode.Auto &&
+            rootStatus() == RootStatus.Unknown &&
+            lastRoot() == RootStatus.Unknown
+        ) {
+            probe()
+        }
+        return isActive(settings)
+    }
+
+    /** Gates for tests and previews. */
+    companion object {
+        /** Root granted: frame mode unless `system.frameMode` is `Off`. */
+        val ROOTED: FrameModeGate = FrameModeGate({ RootStatus.Granted }, { RootStatus.Granted }, {})
     }
 }
 
@@ -71,10 +117,8 @@ class AndroidDeviceMode(
         exact.value = canScheduleExact()
     }
 
-    private fun active(settings: Settings, root: RootStatus): Boolean {
-        val known = if (root == RootStatus.Unknown) lastRoot.last else root
-        return settings.system.frameMode.isActive(known)
-    }
+    private fun active(settings: Settings, root: RootStatus): Boolean =
+        FrameModeRule.isActive(settings.system.frameMode, root, lastRoot.last)
 
     /** Platform reads. */
     companion object {

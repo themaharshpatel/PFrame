@@ -3,6 +3,8 @@ package dev.maharshpatel.pframe.schedule
 import android.app.AlarmManager
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import dev.maharshpatel.pframe.system.AlarmSetter
+import dev.maharshpatel.pframe.system.AndroidAlarmOps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -21,7 +23,7 @@ class AlarmManagerScheduleAlarmTest {
 
     @Test
     fun setsReplacesAndCancels() {
-        val alarm = AlarmManagerScheduleAlarm(app)
+        val alarm = AlarmManagerScheduleAlarm(app, AlarmSetter(AndroidAlarmOps(app)) { true })
         val first = ZonedDateTime.of(2026, 12, 21, 22, 0, 0, 0, ZoneId.of("Europe/London"))
         alarm.setAt(first)
         alarm.setAt(first.plusHours(9))

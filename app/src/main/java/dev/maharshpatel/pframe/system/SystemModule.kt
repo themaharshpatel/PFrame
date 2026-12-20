@@ -13,6 +13,7 @@ import dev.maharshpatel.pframe.core.model.AppClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -24,6 +25,23 @@ object SystemModule {
     /** The watchdog, so the Home role can mark "left on purpose" before opening the chooser. */
     @Volatile
     private var watchdogRef: AndroidAppWatchdog? = null
+
+    @Volatile
+    private var alarmSetterRef: AlarmSetter? = null
+
+    /**
+     * The process-wide [AlarmSetter] (F03, F11 and F12 alarms), created on first use. One
+     * instance, so [AlarmSetter.rescheduleAll] sees every pending alarm.
+     *
+     * @param context any context (the application context is kept).
+     * @param deviceMode `exactAlarmsAllowed`.
+     */
+    fun alarmSetter(context: Context, deviceMode: DeviceMode): AlarmSetter =
+        alarmSetterRef ?: synchronized(this) {
+            alarmSetterRef ?: AlarmSetter(AndroidAlarmOps(context.applicationContext)) {
+                deviceMode.exactAlarmsAllowed.value
+            }.also { alarmSetterRef = it }
+        }
 
     /**
      * Creates the `su`-backed [RootShell] (F11 section 2).
@@ -38,18 +56,24 @@ object SystemModule {
      * @param context application context (package manager, component state).
      * @param rootShell for `SetHome` and `RestoreHome`.
      * @param settingsRepository saves `useAsHome` and `previousHome`.
+     * @param deviceMode frame mode: "Use as Home app" only in frame mode.
      */
     fun createHomeRole(
         context: Context,
         rootShell: RootShell,
         settingsRepository: SettingsRepository,
-    ): HomeRole = AndroidHomeRole(
-        platform = AndroidHomePlatform(context),
-        rootShell = rootShell,
-        settingsRepository = settingsRepository,
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-        beforeLeavingApp = { watchdogRef?.exitOnPurpose() },
-    )
+        deviceMode: DeviceMode,
+    ): HomeRole {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        return AndroidHomeRole(
+            platform = AndroidHomePlatform(context),
+            rootShell = rootShell,
+            settingsRepository = settingsRepository,
+            scope = scope,
+            beforeLeavingApp = { watchdogRef?.exitOnPurpose() },
+            frameModeActive = deviceMode.frameModeActive,
+        ).also { it.watchFrameMode(scope) }
+    }
 
     /**
      * Creates the [DeviceMode]: frame mode and the exact alarm permission (phones and tablets,
@@ -80,19 +104,27 @@ object SystemModule {
      * @param appScope app-lifetime scope for the heartbeat.
      * @param settingsRepository `restartAfterCrash`, `startOnBoot`.
      * @param clock time source (crash loop guard).
+     * @param rootShell root status for frame mode.
+     * @param deviceMode exact alarm permission.
      */
     fun createWatchdog(
         context: Context,
         appScope: CoroutineScope,
         settingsRepository: SettingsRepository,
         clock: AppClock,
-    ): AppWatchdog = AndroidAppWatchdog(
-        scope = appScope,
-        settingsRepository = settingsRepository,
-        alarms = AlarmManagerLaunchAlarms(context),
-        guard = CrashLoopGuard(SharedPrefsRestartStore(context)),
-        clock = clock,
-    ).also { watchdogRef = it }
+        rootShell: RootShell,
+        deviceMode: DeviceMode,
+    ): AppWatchdog {
+        val lastRoot = SharedPrefsLastRootStore(context)
+        return AndroidAppWatchdog(
+            scope = appScope,
+            settingsRepository = settingsRepository,
+            alarms = AlarmManagerLaunchAlarms(context, alarmSetter(context, deviceMode)),
+            guard = CrashLoopGuard(SharedPrefsRestartStore(context)),
+            clock = clock,
+            frameMode = FrameModeGate({ rootShell.status.value }, { lastRoot.last }, { rootShell.probe() }),
+        ).also { watchdogRef = it }
+    }
 
     /**
      * Installs the uncaught exception handler that logs (redacted) and schedules a restart,
@@ -112,12 +144,14 @@ object SystemModule {
 
     /**
      * One-time actions at app start: probe root, then with root `AllowOverlay` and
-     * `WhitelistDoze` (F11 sections 2, 3, 5). Does not block; runs in [appScope].
+     * `WhitelistDoze` (F11 sections 2, 3, 5). Also sets every pending alarm again as exact
+     * whenever `exactAlarmsAllowed` turns true. Does not block; runs in [appScope].
      *
      * @param context application context.
      * @param appScope app-lifetime scope.
      * @param rootShell root access.
      * @param settingsRepository settings.
+     * @param deviceMode exact alarm permission (creating it also saves each root probe result).
      */
     @Suppress("UNUSED_PARAMETER")
     fun onAppStart(
@@ -125,12 +159,31 @@ object SystemModule {
         appScope: CoroutineScope,
         rootShell: RootShell,
         settingsRepository: SettingsRepository,
+        deviceMode: DeviceMode,
     ) {
         appScope.launch {
             try {
                 SystemActions.grantRoot(context, rootShell)
             } catch (e: Exception) {
                 Log.e("SystemModule", "Start actions failed", e)
+            }
+        }
+        rescheduleWhenExactAllowed(appScope, deviceMode.exactAlarmsAllowed) { alarmSetter(context, deviceMode) }
+    }
+
+    /**
+     * Calls [AlarmSetter.rescheduleAll] each time [exactAllowed] turns from false to true while
+     * [scope] runs.
+     */
+    fun rescheduleWhenExactAllowed(scope: CoroutineScope, exactAllowed: StateFlow<Boolean>, setter: () -> AlarmSetter) {
+        scope.launch {
+            var previous = exactAllowed.value
+            exactAllowed.collect { allowed ->
+                if (allowed && !previous) {
+                    Log.i("SystemModule", "Exact alarms allowed now")
+                    setter().rescheduleAll()
+                }
+                previous = allowed
             }
         }
     }

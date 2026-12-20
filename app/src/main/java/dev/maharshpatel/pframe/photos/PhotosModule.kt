@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import dev.maharshpatel.pframe.core.contracts.DeviceMode
 import dev.maharshpatel.pframe.core.contracts.DispatcherProvider
 import dev.maharshpatel.pframe.core.contracts.ImageService
 import dev.maharshpatel.pframe.core.contracts.ImmichRepository
@@ -11,6 +12,7 @@ import dev.maharshpatel.pframe.core.contracts.PhotoPool
 import dev.maharshpatel.pframe.core.contracts.SettingsRepository
 import dev.maharshpatel.pframe.core.model.AppClock
 import dev.maharshpatel.pframe.photos.db.PFrameDb
+import dev.maharshpatel.pframe.system.SystemModule
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -29,6 +31,7 @@ object PhotosModule {
      * @param imageService cache checks in offline mode.
      * @param clock time source (midnight, built-at).
      * @param dispatchers dispatchers; Room uses `io`.
+     * @param deviceMode exact alarm permission (midnight alarm exact or inexact).
      */
     fun createPhotoPool(
         context: Context,
@@ -38,6 +41,7 @@ object PhotosModule {
         imageService: ImageService,
         clock: AppClock,
         dispatchers: DispatcherProvider,
+        deviceMode: DeviceMode,
     ): PhotoPool = RoomPhotoPool(
         db = PFrameDb.open(context),
         scope = appScope,
@@ -47,7 +51,10 @@ object PhotosModule {
         clock = clock,
         dispatchers = dispatchers,
         refreshScheduler = WorkManagerRefreshScheduler(context.applicationContext),
-        midnightAlarm = AlarmManagerMidnightAlarm(context.applicationContext),
+        midnightAlarm = AlarmManagerMidnightAlarm(
+            context.applicationContext,
+            SystemModule.alarmSetter(context, deviceMode),
+        ),
     ).also { it.start() }
 
     /**

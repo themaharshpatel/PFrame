@@ -70,4 +70,12 @@ class BrightnessTest {
             assertEquals(WindowPlan(0.01f, false, true), windowPlan(ScreenState.Off, true, setting, 0.8f, 0.6f))
         }
     }
+
+    @Test
+    fun windowPlanOutsideFrameModeLetsTheScreenTimeOut() {
+        assertEquals(WindowPlan(0.01f, false, true), windowPlan(ScreenState.Off, false, Brightness.System, null, null, keepOnWhileInactive = false))
+        assertEquals(WindowPlan(0.05f, false, false), windowPlan(ScreenState.Dimmed(0.05f), false, Brightness.System, null, null, keepOnWhileInactive = false))
+        // Active: the slideshow always keeps the screen on.
+        assertEquals(WindowPlan(-1f, true, false), windowPlan(ScreenState.On, false, Brightness.System, null, null, keepOnWhileInactive = false))
+    }
 }

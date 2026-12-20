@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
+import dev.maharshpatel.pframe.system.AlarmSetter
 import dev.maharshpatel.pframe.system.LaunchReason
 import dev.maharshpatel.pframe.system.LaunchReceiver
 import kotlinx.coroutines.channels.awaitClose
@@ -50,20 +51,19 @@ interface ScheduleAlarm {
 }
 
 /**
- * [ScheduleAlarm] with `AlarmManager.setExactAndAllowWhileIdle(RTC_WAKEUP)`, firing
- * [ScheduleReceiver]. Wall-clock (RTC) so a window start follows time-zone and clock changes
- * at the next recomputation. No permission is needed on API 29.
+ * [ScheduleAlarm] with an `RTC_WAKEUP` alarm firing [ScheduleReceiver], set through F11's
+ * [AlarmSetter]: exact when allowed (always on the frame, API 29), else inexact, so on a phone
+ * without "Alarms & reminders" a change may come a few minutes late. Wall-clock (RTC) so a
+ * window start follows time-zone and clock changes at the next recomputation.
  */
-class AlarmManagerScheduleAlarm(private val context: Context) : ScheduleAlarm {
-
-    private val alarmManager: AlarmManager? get() = context.getSystemService(AlarmManager::class.java)
+class AlarmManagerScheduleAlarm(private val context: Context, private val setter: AlarmSetter) : ScheduleAlarm {
 
     override fun setAt(time: ZonedDateTime) {
-        alarmManager?.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time.toInstant().toEpochMilli(), pendingIntent())
+        setter.set(KEY, AlarmManager.RTC_WAKEUP, time.toInstant().toEpochMilli(), pendingIntent())
     }
 
     override fun cancel() {
-        alarmManager?.cancel(pendingIntent())
+        setter.cancel(KEY, pendingIntent())
     }
 
     private fun pendingIntent(): PendingIntent = PendingIntent.getBroadcast(
@@ -72,6 +72,10 @@ class AlarmManagerScheduleAlarm(private val context: Context) : ScheduleAlarm {
         ScheduleReceiver.intent(context),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
+
+    private companion object {
+        const val KEY = "schedule"
+    }
 }
 
 /**
