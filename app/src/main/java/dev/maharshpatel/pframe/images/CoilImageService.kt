@@ -24,6 +24,7 @@ import dev.maharshpatel.pframe.core.model.Failure
 import dev.maharshpatel.pframe.core.model.FitMode
 import dev.maharshpatel.pframe.core.model.LoadedPhoto
 import dev.maharshpatel.pframe.core.model.OverlayStyle
+import dev.maharshpatel.pframe.core.model.OverlayTextColor
 import dev.maharshpatel.pframe.core.model.Outcome
 import dev.maharshpatel.pframe.core.model.PhotoRef
 import dev.maharshpatel.pframe.core.model.Settings
@@ -159,10 +160,12 @@ class CoilImageService(
     /** The disk cache key of photo [id]'s preview. */
     fun previewKey(id: String): String = ImageKeys.diskKey(immich.previewUrl(id))
 
-    /** Blur radius when a background is needed (FitBlur or Blur overlays), else null. */
+    /** Blur radius when a background is needed (FitBlur, Blur overlays or Auto text colour), else null. */
     private fun backgroundRadius(): Int? {
         val s = settings.value
-        val needed = s.slideshow.fitMode == FitMode.FitBlur || s.overlays.style == OverlayStyle.Blur
+        val needed = s.slideshow.fitMode == FitMode.FitBlur ||
+            s.overlays.style == OverlayStyle.Blur ||
+            s.overlays.textColor == OverlayTextColor.Auto
         return if (needed) BlurTransformation.radiusFor(s.slideshow.blurStrength) else null
     }
 

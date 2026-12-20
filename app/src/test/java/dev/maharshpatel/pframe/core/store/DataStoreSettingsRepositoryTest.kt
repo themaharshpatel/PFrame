@@ -15,6 +15,7 @@ import dev.maharshpatel.pframe.core.model.InactiveMode
 import dev.maharshpatel.pframe.core.model.MemoriesMode
 import dev.maharshpatel.pframe.core.model.Outcome
 import dev.maharshpatel.pframe.core.model.OverlayStyle
+import dev.maharshpatel.pframe.core.model.OverlayTextColor
 import dev.maharshpatel.pframe.core.model.PhotoOrder
 import dev.maharshpatel.pframe.core.model.Place
 import dev.maharshpatel.pframe.core.model.Settings
@@ -71,7 +72,7 @@ class DataStoreSettingsRepositoryTest {
             clock = false, use24h = true, datePattern = "d.M.yyyy", weather = false,
             photoDate = false, photoPlace = false, photoPeople = true, photoDescription = true,
             clockCorner = Corner.TopLeft, infoCorner = Corner.TopRight,
-            style = OverlayStyle.Solid, textSize = TextSize.Large,
+            style = OverlayStyle.Solid, textSize = TextSize.Large, textColor = OverlayTextColor.White,
         ),
         weather = Settings.Weather(
             place = Place("Lisbon", "Lisboa", "Portugal", 38.72, -9.14, "Europe/Lisbon"),

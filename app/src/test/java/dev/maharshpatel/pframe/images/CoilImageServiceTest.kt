@@ -21,6 +21,7 @@ import dev.maharshpatel.pframe.core.model.Failure
 import dev.maharshpatel.pframe.core.model.FitMode
 import dev.maharshpatel.pframe.core.model.Outcome
 import dev.maharshpatel.pframe.core.model.OverlayStyle
+import dev.maharshpatel.pframe.core.model.OverlayTextColor
 import dev.maharshpatel.pframe.core.model.PhotoRef
 import dev.maharshpatel.pframe.core.model.Settings
 import dev.maharshpatel.pframe.core.net.NetModule
@@ -152,10 +153,15 @@ class CoilImageServiceTest {
         settings.value = Settings().let {
             it.copy(
                 slideshow = it.slideshow.copy(fitMode = FitMode.FillCrop),
-                overlays = it.overlays.copy(style = OverlayStyle.Solid),
+                overlays = it.overlays.copy(style = OverlayStyle.Solid, textColor = OverlayTextColor.White),
             )
         }
         assertNull((images.load(ref("wide")) as Outcome.Ok).value.background)
+
+        // Auto text colour reads the background, so it is made in FillCrop too.
+        settings.value = settings.value.let { it.copy(overlays = it.overlays.copy(textColor = OverlayTextColor.Auto)) }
+        assertNotNull((images.load(ref("wide")) as Outcome.Ok).value.background)
+        settings.value = settings.value.let { it.copy(overlays = it.overlays.copy(textColor = OverlayTextColor.White)) }
 
         // Blur style overlays need the background even in FillCrop (F06).
         settings.value = settings.value.let { it.copy(overlays = it.overlays.copy(style = OverlayStyle.Blur)) }

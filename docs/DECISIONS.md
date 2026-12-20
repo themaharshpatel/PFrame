@@ -853,3 +853,12 @@ section 5 tags it only after the acceptance checklist passes on the frame.
 (NFR-7, root `svc wifi` scheduled on the frame itself because adb over Wi-Fi drops with it).
 All POSIX `sh`, pass `sh -n`, take the address only from `FRAME`, and share `scripts/frame.sh`.
 The `dumpsys meminfo` and `gfxinfo` parsing follows Android 10's format but is **needs frame**.
+
+## 2026-12-20 · Orchestrator · Cosmetic pass (owner request)
+
+- New setting `overlays.textColor` (`White` / `Auto`, default `Auto`); see CONTRACT_REQUESTS.
+  The product settings catalog gains a "Text colour" row in the Overlays group.
+- Clock uses a bundled open-licence font (Outfit, OFL) at bold weights, larger sizes; its
+  licence line is listed in About.
+- Photo info lines get small leading icons; weather shows on two lines.
+
