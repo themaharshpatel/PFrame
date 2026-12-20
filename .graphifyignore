@@ -1,0 +1,14 @@
+# Secrets and signing material: never index
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+gradle.properties
+# Build output and IDE noise
+build/
+.gradle/
+.idea/
+.kotlin/
+.claude/worktrees/
+graphify-out/
